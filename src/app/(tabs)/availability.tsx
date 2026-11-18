@@ -1,0 +1,198 @@
+/**
+ * Weekly availability (Figma "Monday"–"Sun" frames).
+ *
+ * Feedback applied:
+ * - Week table updates the moment you tap a time block (Severity 3)
+ * - Bigger time labels (Severity 3)
+ * - Note explaining availability must be updated weekly (Severity 3)
+ * - Choose 30-minute or 1-hour blocks, and set your time zone (Severity 4)
+ */
+import * as Haptics from "expo-haptics";
+import { useEffect, useMemo, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Button } from "../../components/Button";
+import { InfoNote } from "../../components/Controls";
+import { Screen } from "../../components/Screen";
+import { TimeZonePicker } from "../../components/TimeZonePicker";
+import { WeekStrip } from "../../components/WeekStrip";
+import { useAppData } from "../../data/AppDataContext";
+import { blankAvailability } from "../../data/repository";
+import { DAYS, formatClock, slotA11yLabel, todayIndex, totalFreeMinutes } from "../../data/time";
+import type { Availability, DayIndex } from "../../data/types";
+import { colors, fonts, radius, spacing, type } from "../../theme";
+
+/** The three columns of blocks: 7–11:30 AM, 12–4:30 PM, 5–9:30 PM (slot indices). */
+const COLUMNS = [
+  { label: "AM", start: 0 },
+  { label: "PM", start: 10 },
+  { label: "", start: 20 },
+];
+
+export default function AvailabilityScreen() {
+  const { availability, saveAvailability } = useAppData();
+  const saved = availability ?? blankAvailability();
+  const [draft, setDraft] = useState<Availability>(saved);
+  const [day, setDay] = useState<DayIndex>(todayIndex());
+  const [saving, setSaving] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
+
+  const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved]);
+
+  // If data reloads while nothing is being edited, show the fresh copy.
+  useEffect(() => {
+    if (!dirty) setDraft(saved);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [availability]);
+
+  const daySlots = new Set(draft.slots[day]);
+  const step = draft.blockMinutes === 60 ? 2 : 1;
+
+  const toggle = (slot: number) => {
+    const covered = Array.from({ length: step }, (_, i) => slot + i);
+    const isOn = covered.every((s) => daySlots.has(s));
+    const next = new Set(daySlots);
+    covered.forEach((s) => (isOn ? next.delete(s) : next.add(s)));
+    setDraft({ ...draft, slots: { ...draft.slots, [day]: [...next].sort((a, b) => a - b) } });
+    setJustSaved(false);
+    void Haptics.selectionAsync().catch(() => {});
+  };
+
+  const confirm = async () => {
+    setSaving(true);
+    const ok = await saveAvailability(draft);
+    setSaving(false);
+    if (ok) {
+      setJustSaved(true);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    }
+  };
+
+  const hours = Math.round((totalFreeMinutes(draft) / 60) * 10) / 10;
+
+  return (
+    <Screen contentStyle={styles.content}>
+      <Text style={styles.title} accessibilityRole="header">
+        Select Your Free Time This Week to Read
+      </Text>
+
+      <InfoNote style={styles.note}>
+        Your availability resets every Monday. Update it each week so reading buddies can find times that work for you.
+      </InfoNote>
+
+      <TimeZonePicker
+        value={draft.timeZone}
+        onChange={(tz) => {
+          setDraft({ ...draft, timeZone: tz });
+          setJustSaved(false);
+        }}
+      />
+
+      <View style={styles.week}>
+        <WeekStrip slots={draft.slots} selectedDay={day} onSelectDay={setDay} />
+        <Text style={styles.total} accessibilityLiveRegion="polite">
+          {hours > 0 ? `${hours} hour${hours === 1 ? "" : "s"} free this week` : "No free time selected yet"}
+        </Text>
+      </View>
+
+      <View style={styles.blockHeader}>
+        <Text style={styles.blockTitle} accessibilityRole="header">
+          {DAYS[day].long}: select {draft.blockMinutes === 60 ? "1 hour" : "30 minute"} blocks
+        </Text>
+        <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel="Block length">
+          {([30, 60] as const).map((m) => {
+            const selected = draft.blockMinutes === m;
+            return (
+              <Pressable
+                key={m}
+                onPress={() => setDraft({ ...draft, blockMinutes: m })}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                accessibilityLabel={m === 30 ? "30 minute blocks" : "1 hour blocks"}
+                style={[styles.segmentItem, selected && styles.segmentOn]}
+              >
+                <Text style={[styles.segmentText, selected && { color: colors.white }]}>{m === 30 ? "30 min" : "1 hr"}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={styles.columns}>
+        {COLUMNS.map((col) => (
+          <View key={col.start} style={styles.column}>
+            <Text style={styles.colLabel}>{col.label}</Text>
+            {Array.from({ length: 10 / step }, (_, i) => col.start + i * step).map((slot) => {
+              const on = Array.from({ length: step }, (_, k) => slot + k).every((s) => daySlots.has(s));
+              return (
+                <Pressable
+                  key={slot}
+                  onPress={() => toggle(slot)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={`${DAYS[day].long} ${slotA11yLabel(slot, draft.blockMinutes)}`}
+                  style={({ pressed }) => [styles.block, on && styles.blockOn, pressed && { opacity: 0.8 }]}
+                >
+                  <Text style={[styles.blockText, on && { color: colors.white }]}>
+                    {formatClock((7 + slot / 2) * 60)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
+      </View>
+
+      <View style={styles.footer}>
+        <Button
+          label={justSaved && !dirty ? "Saved" : "Confirm"}
+          icon={justSaved && !dirty ? "check" : undefined}
+          size="lg"
+          onPress={() => void confirm()}
+          loading={saving}
+          disabled={!dirty && !(availability === null && totalFreeMinutes(draft) > 0)}
+          style={{ alignSelf: "center", minWidth: 140 }}
+        />
+        {justSaved && !dirty ? (
+          <Text style={styles.savedText} accessibilityLiveRegion="polite">
+            Your availability for this week is saved.
+          </Text>
+        ) : null}
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { paddingTop: spacing.xl, gap: spacing.lg },
+  title: { ...type.subHeading, textAlign: "center", paddingHorizontal: spacing.xl },
+  note: { marginTop: 0 },
+  week: { gap: spacing.sm },
+  total: { ...type.caption, textAlign: "right" },
+  blockHeader: { gap: spacing.sm, marginTop: spacing.sm },
+  blockTitle: { ...type.subHeading, fontSize: 17 },
+  segment: {
+    flexDirection: "row",
+    alignSelf: "flex-start",
+    borderWidth: 1,
+    borderColor: colors.darkGreen,
+    borderRadius: radius.md,
+    overflow: "hidden",
+  },
+  segmentItem: { paddingHorizontal: 14, paddingVertical: 6 },
+  segmentOn: { backgroundColor: colors.darkGreen },
+  segmentText: { fontFamily: fonts.medium, fontSize: 14, color: colors.darkGreen },
+  columns: { flexDirection: "row", gap: spacing.lg },
+  column: { flex: 1, gap: 10 },
+  colLabel: { fontFamily: fonts.bold, fontSize: 16, color: colors.black, height: 22, textAlign: "center" },
+  block: {
+    backgroundColor: colors.pill,
+    borderRadius: radius.md,
+    height: 34,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  blockOn: { backgroundColor: colors.darkGreen },
+  blockText: { fontFamily: fonts.regular, fontSize: 16, color: colors.black },
+  footer: { alignItems: "center", gap: spacing.sm, marginTop: spacing.sm },
+  savedText: { ...type.bodySmall, color: colors.green },
+});

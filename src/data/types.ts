@@ -1,0 +1,70 @@
+/** Shared data types for the app. Database rows are mapped to these in repository.ts. */
+
+export type Book = {
+  /** Open Library work key, e.g. "/works/OL82563W". Used as the book's id. */
+  key: string;
+  title: string;
+  author: string;
+  /** Open Library cover id; null until we've looked it up. */
+  coverId: number | null;
+  year: number | null;
+  /** Average Open Library rating out of 5, if known. */
+  rating: number | null;
+};
+
+export type ShelfStatus = "reading" | "tbr";
+
+export type ShelfBook = Book & {
+  status: ShelfStatus;
+  addedAt: string; // ISO timestamp
+};
+
+export type MeetPreference = "in_person" | "virtual" | "either";
+
+export type Profile = {
+  id: string;
+  name: string;
+  handle: string;
+  meetPreference: MeetPreference;
+  neighborhood: string;
+  radiusMiles: number;
+  places: string[];
+};
+
+/** Day index: 0 = Monday ... 6 = Sunday (matches the Mon–Sun strip in the design). */
+export type DayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+/**
+ * A user's free reading time for one week. Each day holds the half-hour
+ * slots that are free. Slot 0 = 7:00 AM, slot 29 = 9:30 PM (see time.ts).
+ */
+export type Availability = {
+  weekStart: string; // Monday of the week, "YYYY-MM-DD"
+  timeZone: string; // IANA zone, e.g. "America/Los_Angeles"
+  blockMinutes: 30 | 60;
+  slots: Record<DayIndex, number[]>;
+};
+
+export type RequestStatus = "pending" | "accepted" | "declined";
+
+export type BuddyRequest = {
+  id: string;
+  direction: "incoming" | "outgoing";
+  /** Name of the other reader (the sender for incoming requests). */
+  otherName: string | null;
+  bookKey: string | null;
+  bookTitle: string;
+  coverId: number | null;
+  proposedAt: string | null; // ISO timestamp
+  meetPreference: MeetPreference;
+  location: string;
+  availabilitySummary: string | null;
+  status: RequestStatus;
+  createdAt: string;
+};
+
+export const MEET_LABELS: Record<MeetPreference, string> = {
+  in_person: "In Person",
+  virtual: "Virtual",
+  either: "Either",
+};

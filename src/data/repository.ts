@@ -1,0 +1,359 @@
+/**
+ * All reads and writes to the database go through this file.
+ *
+ * With Supabase configured (see .env.example), every function reads or writes
+ * the tables defined in supabase/schema.sql. Without it, the same functions
+ * work on an in-memory copy of the demo data so the app still runs.
+ */
+import { CURRENT_USER_ID, supabase } from "../lib/supabase";
+import { seedBuddyCounts, seedProfile, seedRequests, seedShelf } from "./seed";
+import { currentWeekStart, deviceTimeZone, emptySlots } from "./time";
+import type {
+  Availability,
+  Book,
+  BuddyRequest,
+  DayIndex,
+  MeetPreference,
+  Profile,
+  RequestStatus,
+  ShelfBook,
+  ShelfStatus,
+} from "./types";
+
+export const usingSupabase = supabase !== null;
+
+export type AppSnapshot = {
+  profile: Profile;
+  shelf: ShelfBook[];
+  availability: Availability | null;
+  requests: BuddyRequest[];
+  buddyCounts: Record<string, number>;
+};
+
+/* ------------------------------------------------------------------ */
+/* Row types (snake_case, as stored in Postgres)                       */
+/* ------------------------------------------------------------------ */
+
+type ProfileRow = {
+  id: string;
+  name: string;
+  handle: string;
+  meet_preference: MeetPreference;
+  neighborhood: string | null;
+  radius_miles: number | null;
+  places: string[] | null;
+};
+
+type ShelfRow = {
+  book_key: string;
+  title: string;
+  author: string | null;
+  cover_id: number | null;
+  first_publish_year: number | null;
+  rating: number | null;
+  status: ShelfStatus;
+  added_at: string;
+};
+
+type AvailabilityRow = {
+  week_start: string;
+  time_zone: string;
+  block_minutes: number;
+  slots: Partial<Record<string, number[]>>;
+};
+
+type RequestRow = {
+  id: string;
+  from_user: string;
+  to_user: string | null;
+  book_key: string | null;
+  book_title: string;
+  cover_id: number | null;
+  proposed_at: string | null;
+  meet_preference: MeetPreference | null;
+  location: string | null;
+  availability_summary: string | null;
+  status: RequestStatus;
+  created_at: string;
+};
+
+const toProfile = (r: ProfileRow): Profile => ({
+  id: r.id,
+  name: r.name,
+  handle: r.handle,
+  meetPreference: r.meet_preference,
+  neighborhood: r.neighborhood ?? "",
+  radiusMiles: r.radius_miles ?? 10,
+  places: r.places ?? [],
+});
+
+const toShelfBook = (r: ShelfRow): ShelfBook => ({
+  key: r.book_key,
+  title: r.title,
+  author: r.author ?? "Unknown author",
+  coverId: r.cover_id,
+  year: r.first_publish_year,
+  rating: r.rating === null ? null : Number(r.rating),
+  status: r.status,
+  addedAt: r.added_at,
+});
+
+const toAvailability = (r: AvailabilityRow): Availability => {
+  const slots = emptySlots();
+  for (const [day, list] of Object.entries(r.slots ?? {})) {
+    const i = Number(day) as DayIndex;
+    if (i >= 0 && i <= 6 && Array.isArray(list)) slots[i] = list;
+  }
+  return {
+    weekStart: r.week_start,
+    timeZone: r.time_zone,
+    blockMinutes: r.block_minutes === 60 ? 60 : 30,
+    slots,
+  };
+};
+
+function check<T>(result: { data: T; error: { message: string } | null }): T {
+  if (result.error) throw new Error(result.error.message);
+  return result.data;
+}
+
+/* ------------------------------------------------------------------ */
+/* Local fallback store                                                */
+/* ------------------------------------------------------------------ */
+
+const local: AppSnapshot = {
+  profile: { ...seedProfile },
+  shelf: seedShelf.map((b) => ({ ...b })),
+  availability: null,
+  requests: seedRequests(),
+  buddyCounts: { ...seedBuddyCounts },
+};
+const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+/* ------------------------------------------------------------------ */
+/* Reads                                                               */
+/* ------------------------------------------------------------------ */
+
+export async function loadSnapshot(): Promise<AppSnapshot> {
+  if (!supabase) return clone(local);
+  const me = CURRENT_USER_ID;
+
+  const [profileRes, shelfRes, availabilityRes, requestRes] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", me).single(),
+    supabase.from("shelf_books").select("*").eq("user_id", me).order("added_at", { ascending: true }),
+    supabase
+      .from("availability")
+      .select("*")
+      .eq("user_id", me)
+      .eq("week_start", currentWeekStart())
+      .maybeSingle(),
+    supabase
+      .from("buddy_requests")
+      .select("*")
+      .or(`to_user.eq.${me},from_user.eq.${me}`)
+      .neq("status", "declined")
+      .order("created_at", { ascending: false }),
+  ]);
+
+  const profile = toProfile(check(profileRes) as ProfileRow);
+  const shelf = (check(shelfRes) as ShelfRow[]).map(toShelfBook);
+  const availabilityRow = check(availabilityRes) as AvailabilityRow | null;
+  const requestRows = check(requestRes) as RequestRow[];
+
+  // Names of the other readers in these requests.
+  const otherIds = [
+    ...new Set(requestRows.map((r) => (r.from_user === me ? r.to_user : r.from_user)).filter(Boolean)),
+  ] as string[];
+  const names: Record<string, string> = {};
+  if (otherIds.length) {
+    const rows = check(await supabase.from("profiles").select("id,name").in("id", otherIds)) as {
+      id: string;
+      name: string;
+    }[];
+    rows.forEach((p) => (names[p.id] = p.name));
+  }
+
+  const requests: BuddyRequest[] = requestRows.map((r) => {
+    const outgoing = r.from_user === me;
+    const otherId = outgoing ? r.to_user : r.from_user;
+    return {
+      id: r.id,
+      direction: outgoing ? "outgoing" : "incoming",
+      otherName: otherId ? (names[otherId] ?? "A reader") : null,
+      bookKey: r.book_key,
+      bookTitle: r.book_title,
+      coverId: r.cover_id,
+      proposedAt: r.proposed_at,
+      meetPreference: r.meet_preference ?? "either",
+      location: r.location ?? "",
+      availabilitySummary: r.availability_summary,
+      status: r.status,
+      createdAt: r.created_at,
+    };
+  });
+
+  // How many other readers have each of my books (for sorting).
+  const buddyCounts: Record<string, number> = {};
+  const keys = shelf.map((b) => b.key);
+  if (keys.length) {
+    const rows = check(
+      await supabase.from("shelf_books").select("book_key").in("book_key", keys).neq("user_id", me),
+    ) as { book_key: string }[];
+    rows.forEach((r) => (buddyCounts[r.book_key] = (buddyCounts[r.book_key] ?? 0) + 1));
+  }
+
+  return {
+    profile,
+    shelf,
+    availability: availabilityRow ? toAvailability(availabilityRow) : null,
+    requests,
+    buddyCounts,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Writes                                                              */
+/* ------------------------------------------------------------------ */
+
+export async function saveProfile(p: Profile): Promise<void> {
+  if (!supabase) {
+    local.profile = { ...p };
+    return;
+  }
+  check(
+    await supabase
+      .from("profiles")
+      .update({
+        meet_preference: p.meetPreference,
+        neighborhood: p.neighborhood,
+        radius_miles: p.radiusMiles,
+        places: p.places,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", p.id),
+  );
+}
+
+export async function addShelfBook(b: Book, status: ShelfStatus): Promise<ShelfBook> {
+  const row: ShelfBook = { ...b, status, addedAt: new Date().toISOString() };
+  if (!supabase) {
+    local.shelf = [...local.shelf.filter((x) => x.key !== b.key), row];
+    return row;
+  }
+  check(
+    await supabase.from("shelf_books").upsert(
+      {
+        user_id: CURRENT_USER_ID,
+        book_key: b.key,
+        title: b.title,
+        author: b.author,
+        cover_id: b.coverId,
+        first_publish_year: b.year,
+        rating: b.rating,
+        status,
+        added_at: row.addedAt,
+      },
+      { onConflict: "user_id,book_key" },
+    ),
+  );
+  return row;
+}
+
+export async function updateShelfBook(key: string, patch: Partial<Pick<ShelfBook, "status" | "coverId" | "rating" | "year">>): Promise<void> {
+  if (!supabase) {
+    local.shelf = local.shelf.map((b) => (b.key === key ? { ...b, ...patch } : b));
+    return;
+  }
+  const update: Record<string, unknown> = {};
+  if (patch.status !== undefined) update.status = patch.status;
+  if (patch.coverId !== undefined) update.cover_id = patch.coverId;
+  if (patch.rating !== undefined) update.rating = patch.rating;
+  if (patch.year !== undefined) update.first_publish_year = patch.year;
+  check(await supabase.from("shelf_books").update(update).eq("user_id", CURRENT_USER_ID).eq("book_key", key));
+}
+
+export async function removeShelfBook(key: string): Promise<void> {
+  if (!supabase) {
+    local.shelf = local.shelf.filter((b) => b.key !== key);
+    return;
+  }
+  check(await supabase.from("shelf_books").delete().eq("user_id", CURRENT_USER_ID).eq("book_key", key));
+}
+
+export async function saveAvailability(a: Availability): Promise<void> {
+  if (!supabase) {
+    local.availability = clone(a);
+    return;
+  }
+  check(
+    await supabase.from("availability").upsert(
+      {
+        user_id: CURRENT_USER_ID,
+        week_start: a.weekStart,
+        time_zone: a.timeZone,
+        block_minutes: a.blockMinutes,
+        slots: a.slots,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id,week_start" },
+    ),
+  );
+}
+
+export async function respondToRequest(id: string, status: RequestStatus): Promise<void> {
+  if (!supabase) {
+    local.requests = local.requests.map((r) => (r.id === id ? { ...r, status } : r));
+    return;
+  }
+  check(await supabase.from("buddy_requests").update({ status }).eq("id", id));
+}
+
+export type NewRequest = {
+  book: Pick<Book, "key" | "title" | "coverId">;
+  meetPreference: MeetPreference;
+  location: string;
+  availabilitySummary: string;
+};
+
+export async function createRequest(req: NewRequest): Promise<BuddyRequest> {
+  const base: Omit<BuddyRequest, "id"> = {
+    direction: "outgoing",
+    otherName: null,
+    bookKey: req.book.key,
+    bookTitle: req.book.title,
+    coverId: req.book.coverId,
+    proposedAt: null,
+    meetPreference: req.meetPreference,
+    location: req.location,
+    availabilitySummary: req.availabilitySummary,
+    status: "pending",
+    createdAt: new Date().toISOString(),
+  };
+  if (!supabase) {
+    const created = { ...base, id: `local-${Date.now()}` };
+    local.requests = [created, ...local.requests];
+    return created;
+  }
+  const row = check(
+    await supabase
+      .from("buddy_requests")
+      .insert({
+        from_user: CURRENT_USER_ID,
+        to_user: null, // open request: matched with a buddy later
+        book_key: req.book.key,
+        book_title: req.book.title,
+        cover_id: req.book.coverId,
+        meet_preference: req.meetPreference,
+        location: req.location,
+        availability_summary: req.availabilitySummary,
+      })
+      .select("id, created_at")
+      .single(),
+  ) as { id: string; created_at: string };
+  return { ...base, id: row.id, createdAt: row.created_at };
+}
+
+/** Default availability for a new week. */
+export function blankAvailability(): Availability {
+  return { weekStart: currentWeekStart(), timeZone: deviceTimeZone(), blockMinutes: 30, slots: emptySlots() };
+}

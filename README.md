@@ -1,30 +1,60 @@
-# CS 147L final project starter
+# SamePage
 
-A minimal Expo SDK 58 + TypeScript app with Expo Router.
+Find a reading buddy for the book you're reading. Built with Expo SDK 58, Expo Router,
+Supabase and the Open Library API for CS 147L.
 
-## Start with Expo Go
+## Run it (for graders)
 
-Use **Node.js 22.23.3** and npm. In this directory, run:
+1. Use **Node.js 22.23.3** (see `.nvmrc`) and install dependencies:
 
-```sh
-npm install
-npm start
-```
+   ```sh
+   npm ci
+   ```
 
-Make sure you have an **SDK 58-compatible Expo Go** app installed on your phone.
-Scan the QR code with your phone and edit `src/app/index.tsx`. Keep the computer
-and phone on the same network. If the network blocks local connections, try
-`npm start -- --tunnel` and follow any CLI setup prompts.
+2. Put the `.env` file from our Canvas submission in this folder (next to `package.json`).
+   It holds the Supabase URL and anon key. `.env.example` shows the format.
 
-## The two application files
+3. Start the app and open it in the SamePage development build (or Expo Go):
+
+   ```sh
+   npm run start:dev   # development build
+   npm start           # Expo Go
+   ```
+
+Without a `.env`, the app still runs on built-in demo data (nothing is saved between launches).
+
+## Set up the database (team only, once)
+
+1. Create a Supabase project.
+2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and run it. This creates the tables
+   and the demo data (Katie H.'s shelf and three incoming buddy requests).
+3. Copy `.env.example` to `.env` and fill in the URL and anon key from
+   **Project Settings → API**.
+
+## What's where
 
 ```text
-src/app/_layout.tsx    Router outlet; replace it with your own navigation layout
-src/app/index.tsx      Initial screen; replace it with your own UI
+src/app/                 Screens (Expo Router). (tabs)/ is the bottom navigation bar.
+  (tabs)/index.tsx         Home
+  (tabs)/profile.tsx       Profile
+  (tabs)/availability.tsx  Calendar: weekly free time
+  (tabs)/books/            Your Shelf → To Be Read list, book search
+  (tabs)/buddies/          Request a Buddy hub → request form → sent; How SamePage Works
+src/components/          Shared UI (buttons, chips, book covers, week table, pickers)
+src/data/                App state (AppDataContext), database calls (repository), time helpers
+src/lib/                 Supabase client, Open Library API client
+src/theme/               Colors, fonts and spacing from our Figma design system
+supabase/schema.sql      Tables, policies and demo data
 ```
 
-Route files go in `src/app/`. Put reusable components, helpers, and API/database
-code outside that directory.
+## Libraries beyond the starter
+
+- `@supabase/supabase-js`: database
+- `expo-image`: cached book covers from Open Library
+- `@react-native-community/slider`: meeting distance on Profile
+- `expo-haptics`: feedback when picking time blocks
+- `@expo-google-fonts/inter`, `@expo-google-fonts/instrument-serif`: typography
+- `@expo/vector-icons`: icons (Feather set used by our Figma design system)
 
 ## Move to your group's development build
 

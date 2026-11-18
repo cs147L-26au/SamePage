@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Final Project",
+    "name": "SamePage",
     "slug": "same-page",
     "version": "1.0.0",
     "platforms": [
@@ -30,7 +30,9 @@
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }
-      ]
+      ],
+      "expo-image",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true
