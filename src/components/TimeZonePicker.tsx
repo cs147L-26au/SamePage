@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { FlatList, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { COMMON_TIME_ZONES, deviceTimeZone, timeZoneLabel } from "../data/time";
-import { colors, fonts, radius, spacing, type } from "../theme";
+import { a11y, colors, fonts, radius, spacing, type } from "../theme";
 
 export function TimeZonePicker({ value, onChange }: { value: string; onChange: (tz: string) => void }) {
   const [open, setOpen] = useState(false);
@@ -23,24 +23,38 @@ export function TimeZonePicker({ value, onChange }: { value: string; onChange: (
         accessibilityRole="button"
         accessibilityLabel={`Time zone: ${timeZoneLabel(value)}`}
         accessibilityHint="Opens a list of time zones"
+        accessible
+        accessibilityState={{ expanded: open }}
         style={({ pressed }) => [styles.field, pressed && { opacity: 0.8 }]}
       >
-        <Feather name="globe" size={16} color={colors.darkGreen} />
+        <Feather name="globe" size={16} color={colors.darkGreen} importantForAccessibility="no" />
         <Text style={styles.fieldText}>
           Time zone: <Text style={{ fontFamily: fonts.semibold }}>{timeZoneLabel(value)}</Text>
         </Text>
-        <Feather name="chevron-down" size={16} color={colors.darkGreen} />
+        <Feather name="chevron-down" size={16} color={colors.darkGreen} importantForAccessibility="no" />
       </Pressable>
 
-      <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel="Close" />
+      <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)} accessibilityViewIsModal>
+        <Pressable
+          style={styles.backdrop}
+          onPress={() => setOpen(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Close the time zone list"
+        />
         <SafeAreaView edges={["bottom"]} style={styles.sheet}>
           <View style={styles.sheetHeader}>
             <Text style={type.subHeading} accessibilityRole="header">
               Choose your time zone
             </Text>
-            <Pressable onPress={() => setOpen(false)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}>
-              <Feather name="x" size={22} color={colors.black} />
+            <Pressable
+              onPress={() => setOpen(false)}
+              accessible
+              accessibilityRole="button"
+              accessibilityLabel="Close the time zone list"
+              hitSlop={a11y.slopFor(24)}
+              style={styles.close}
+            >
+              <Feather name="x" size={24} color={colors.black} />
             </Pressable>
           </View>
           <FlatList
@@ -54,12 +68,14 @@ export function TimeZonePicker({ value, onChange }: { value: string; onChange: (
                     onChange(item.id);
                     setOpen(false);
                   }}
+                  accessible
                   accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  style={({ pressed }) => [styles.row, pressed && { backgroundColor: "#F3F3F3" }]}
+                  accessibilityLabel={item.label}
+                  accessibilityState={{ checked: selected, selected }}
+                  style={({ pressed }) => [styles.row, pressed && { backgroundColor: "#EDEDED" }]}
                 >
                   <Text style={[styles.rowText, selected && { fontFamily: fonts.semibold }]}>{item.label}</Text>
-                  {selected ? <Feather name="check" size={18} color={colors.darkGreen} /> : null}
+                  {selected ? <Feather name="check" size={18} color={colors.darkGreen} importantForAccessibility="no" /> : null}
                 </Pressable>
               );
             }}
@@ -80,8 +96,10 @@ const styles = StyleSheet.create({
     borderColor: colors.darkGreen,
     borderRadius: radius.md,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 10,
+    minHeight: a11y.tapTarget,
   },
+  close: { minWidth: a11y.tapTarget, minHeight: a11y.tapTarget, alignItems: "flex-end", justifyContent: "center" },
   fieldText: { fontFamily: fonts.regular, fontSize: 14, color: colors.black },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.3)" },
   sheet: {
@@ -101,8 +119,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: spacing.sm,
     paddingHorizontal: spacing.xl,
     paddingVertical: 14,
+    minHeight: a11y.tapTarget,
   },
-  rowText: { fontFamily: fonts.regular, fontSize: 16, color: colors.black },
+  rowText: { fontFamily: fonts.regular, fontSize: 16, color: colors.black, flexShrink: 1 },
 });

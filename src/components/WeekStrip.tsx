@@ -3,11 +3,15 @@
  *
  * Severity 3 feedback: each column now shows the blocks you've picked for
  * that day as soon as you tap them, so the week view updates immediately.
+ *
+ * Accessibility: the strip is a tab list. Each column announces its day and
+ * the times picked for it, the selected column is shown in bold as well as
+ * with a background colour, and every column is a full-height touch target.
  */
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { DAYS, SLOT_COUNT, slotRuns, formatRun } from "../data/time";
 import type { DayIndex } from "../data/types";
-import { colors, fonts } from "../theme";
+import { a11y, colors, fonts } from "../theme";
 
 const SLOT_H = 3;
 
@@ -30,7 +34,9 @@ export function WeekStrip({
           <Pressable
             key={d.index}
             onPress={() => onSelectDay(d.index)}
+            accessible
             accessibilityRole="tab"
+            accessibilityHint="Shows this day's time blocks below"
             accessibilityState={{ selected }}
             accessibilityLabel={`${d.long}${ranges.length ? `, free ${ranges.join(", ")}` : ", no free time yet"}`}
             style={[styles.col, i > 0 && styles.colBorder, selected && styles.colSelected]}
@@ -55,10 +61,10 @@ const styles = StyleSheet.create({
     borderColor: colors.black,
     backgroundColor: colors.white,
   },
-  col: { flex: 1, alignItems: "stretch", paddingBottom: 6 },
+  col: { flex: 1, alignItems: "stretch", paddingBottom: 6, minHeight: a11y.tapTarget },
   colBorder: { borderLeftWidth: 1, borderLeftColor: colors.black },
   colSelected: { backgroundColor: colors.pill },
-  dayLabel: { fontFamily: fonts.regular, fontSize: 15, color: colors.black, textAlign: "center", paddingVertical: 4 },
+  dayLabel: { fontFamily: fonts.regular, fontSize: 15, color: colors.black, textAlign: "center", paddingVertical: 6 },
   timeline: { marginHorizontal: 5 },
   slot: { height: SLOT_H },
   slotOn: { backgroundColor: colors.darkGreen },

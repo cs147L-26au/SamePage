@@ -37,6 +37,7 @@ function ResponseButton({
   return (
     <Pressable
       onPress={onPress}
+      accessible
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={hint}
@@ -62,6 +63,7 @@ export default function BuddiesScreen() {
           <IconButton
             icon="help-circle"
             label="How SamePage works"
+            hint="Explains matching, requests and meetups"
             onPress={() => router.push("/buddies/how-it-works")}
             size={28}
             color={colors.darkGreen}
@@ -90,6 +92,7 @@ export default function BuddiesScreen() {
       </Card>
 
       <SubHeading style={styles.section}>Requests</SubHeading>
+      <View accessibilityLiveRegion="polite">
       {incoming.length ? (
         incoming.map((r, i) => (
           <View key={r.id} style={styles.requestWrap}>
@@ -112,7 +115,7 @@ export default function BuddiesScreen() {
               </View>
             </View>
             {i === 0 ? (
-              <View style={styles.badge} accessible accessibilityLabel={`${incoming.length} new requests`}>
+              <View style={styles.badge} accessible accessibilityLabel={`${incoming.length} new request${incoming.length === 1 ? "" : "s"}`}>
                 <Text style={styles.badgeText}>{incoming.length}</Text>
               </View>
             ) : null}
@@ -121,6 +124,7 @@ export default function BuddiesScreen() {
       ) : (
         <Text style={styles.empty}>No new requests right now.</Text>
       )}
+      </View>
 
       {outgoing.length ? (
         <>
@@ -155,7 +159,7 @@ const styles = StyleSheet.create({
   request: { borderWidth: 1, borderColor: colors.black, borderRadius: radius.md, overflow: "hidden" },
   requestText: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22, color: colors.black, padding: spacing.md },
   requestActions: { flexDirection: "row", borderTopWidth: 1, borderTopColor: colors.black },
-  action: { flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center" },
+  action: { flex: 1, minHeight: 44, paddingVertical: 8, alignItems: "center", justifyContent: "center" },
   actionText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.black },
   actionRight: { borderLeftWidth: 1, borderLeftColor: colors.black },
   badge: {
@@ -171,7 +175,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  badgeText: { color: colors.white, fontFamily: fonts.semibold, fontSize: 11 },
+  badgeText: { color: colors.white, fontFamily: fonts.semibold, fontSize: 12 },
   empty: { ...type.body, color: colors.grey },
   outgoing: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.sm },
   cta: { alignSelf: "center", marginTop: spacing.xxl },

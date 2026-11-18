@@ -38,6 +38,7 @@ type ProfileRow = {
   id: string;
   name: string;
   handle: string;
+  avatar_uri: string | null;
   meet_preference: MeetPreference;
   neighborhood: string | null;
   radius_miles: number | null;
@@ -81,6 +82,7 @@ const toProfile = (r: ProfileRow): Profile => ({
   id: r.id,
   name: r.name,
   handle: r.handle,
+  avatarUri: r.avatar_uri ?? null,
   meetPreference: r.meet_preference,
   neighborhood: r.neighborhood ?? "",
   radiusMiles: r.radius_miles ?? 10,
@@ -224,6 +226,7 @@ export async function saveProfile(p: Profile): Promise<void> {
     await supabase
       .from("profiles")
       .update({
+        avatar_uri: p.avatarUri,
         meet_preference: p.meetPreference,
         neighborhood: p.neighborhood,
         radius_miles: p.radiusMiles,

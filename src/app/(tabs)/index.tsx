@@ -64,7 +64,12 @@ export default function HomeScreen() {
       {/* To Be Read shelf preview */}
       <View style={styles.shelfHeading}>
         <SubHeading style={{ flex: 1 }}>Add to your To Be Read Bookshelf</SubHeading>
-        <IconButton icon="plus-circle" label="Add a book to To Be Read" onPress={() => router.push("/books/search")} />
+        <IconButton
+          icon="plus-circle"
+          label="Add a book to To Be Read"
+          hint="Opens book search"
+          onPress={() => router.push("/books/search")}
+        />
       </View>
       <View style={styles.row}>
         {tbr.length ? (

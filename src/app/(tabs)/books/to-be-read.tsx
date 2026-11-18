@@ -77,7 +77,7 @@ export default function ToBeReadScreen() {
       </View>
 
       {removing ? (
-        <Text style={styles.hint} accessibilityLiveRegion="polite">
+        <Text style={styles.hint} accessibilityLiveRegion="polite" accessibilityRole="alert">
           Tap a book to remove it.
         </Text>
       ) : null}
@@ -91,7 +91,7 @@ export default function ToBeReadScreen() {
           renderBadge={
             removing
               ? () => (
-                  <View style={styles.removeBadge}>
+                  <View style={styles.removeBadge} importantForAccessibility="no-hide-descendants">
                     <Feather name="minus" size={14} color={colors.white} />
                   </View>
                 )

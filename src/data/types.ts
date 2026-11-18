@@ -25,6 +25,11 @@ export type Profile = {
   id: string;
   name: string;
   handle: string;
+  /**
+   * Profile photo. A `file://` URI inside the app's own document directory
+   * (see src/lib/avatar.ts), or null when the reader hasn't set one.
+   */
+  avatarUri: string | null;
   meetPreference: MeetPreference;
   neighborhood: string;
   radiusMiles: number;

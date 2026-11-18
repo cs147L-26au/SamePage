@@ -2,7 +2,9 @@
  * Add a book (Figma "Adding Book" + "Search Results").
  * Searches the Open Library API as you type.
  *
- * Feedback applied: button says "Add to To Be Read" instead of "Add to TBR" (Severity 3).
+ * Feedback applied:
+ * - Button says "Add to To Be Read" instead of "Add to TBR" (Severity 3)
+ * - The button is a toggle: tap it again to take the book back off the shelf
  */
 import { Feather } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
@@ -13,7 +15,8 @@ import { Button } from "../../../components/Button";
 import { BackButton } from "../../../components/Controls";
 import { FilterMenu, type FilterOption } from "../../../components/FilterMenu";
 import { useAppData } from "../../../data/AppDataContext";
-import type { Book } from "../../../data/types";
+import { announce } from "../../../lib/a11y";
+import type { Book, ShelfStatus } from "../../../data/types";
 import { searchBooks } from "../../../lib/openLibrary";
 import { colors, fonts, radius, spacing, type } from "../../../theme";
 
@@ -27,7 +30,7 @@ const SORTS: FilterOption<Sort>[] = [
 type Status = "idle" | "loading" | "done" | "error";
 
 export default function SearchScreen() {
-  const { shelf, addBook } = useAppData();
+  const { shelf, addBook, removeBook } = useAppData();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Book[]>([]);
   const [status, setStatus] = useState<Status>("idle");
@@ -75,14 +78,34 @@ export default function SearchScreen() {
     }
   }, [results, sort]);
 
-  const onShelf = useMemo(() => new Set(shelf.map((b) => b.key)), [shelf]);
+  /** book key -> which shelf it's on, so the button can show the right state. */
+  const onShelf = useMemo(() => {
+    const m = new Map<string, ShelfStatus>();
+    shelf.forEach((b) => m.set(b.key, b.status));
+    return m;
+  }, [shelf]);
+
+  /** The button is a toggle: add the book, or take it back off the shelf. */
+  const toggleShelf = async (book: Book, status: ShelfStatus | undefined) => {
+    if (status === undefined) {
+      const ok = await addBook(book, "tbr");
+      if (ok) announce(`${book.title} added to your To Be Read shelf`);
+      return;
+    }
+    const ok = await removeBook(book.key);
+    if (ok) announce(`${book.title} removed from your shelf`);
+  };
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+      <Text style={styles.srOnly} accessibilityRole="header">
+        Add a book
+      </Text>
+
       <View style={styles.searchRow}>
-        <BackButton />
+        <BackButton label="Go back to your shelf" />
         <View style={styles.searchField}>
-          <Feather name="search" size={20} color={colors.black} />
+          <Feather name="search" size={20} color={colors.black} importantForAccessibility="no" />
           <TextInput
             value={query}
             onChangeText={setQuery}
@@ -125,28 +148,34 @@ export default function SearchScreen() {
           </View>
         }
         renderItem={({ item }) => {
-          const added = onShelf.has(item.key);
+          const shelfStatus = onShelf.get(item.key);
+          const added = shelfStatus !== undefined;
+          const label =
+            shelfStatus === "reading" ? "On Your Shelf" : added ? "Added to To Be Read" : "Add to To Be Read";
           return (
             <View style={styles.result}>
               <BookCover book={item} width={86} />
               <View style={styles.info}>
-                <Text style={styles.title} numberOfLines={2}>
-                  {item.title}
-                </Text>
-                <Text style={styles.author} numberOfLines={1}>
+                <Text style={styles.title}>{item.title}</Text>
+                <Text style={styles.author}>
                   {item.author}
                   {item.year ? ` · ${item.year}` : ""}
                 </Text>
                 <StarRating rating={item.rating} />
                 <Button
-                  label={added ? "Added" : "Add to To Be Read"}
-                  icon={added ? "check" : undefined}
+                  label={label}
+                  icon={added ? "check" : "plus"}
                   variant="dark"
                   size="sm"
-                  disabled={added}
-                  onPress={() => void addBook(item, "tbr")}
-                  accessibilityHint={added ? undefined : `Adds ${item.title} to your To Be Read shelf`}
-                  style={{ marginTop: 6 }}
+                  selected={added}
+                  onPress={() => void toggleShelf(item, shelfStatus)}
+                  accessibilityLabel={`${label}: ${item.title}`}
+                  accessibilityHint={
+                    added
+                      ? `Removes ${item.title} from your shelf`
+                      : `Adds ${item.title} to your To Be Read shelf`
+                  }
+                  style={{ marginTop: 8 }}
                 />
               </View>
             </View>
@@ -168,6 +197,7 @@ const styles = StyleSheet.create({
   },
   searchField: {
     flex: 1,
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
@@ -175,14 +205,15 @@ const styles = StyleSheet.create({
     borderColor: colors.pill,
     borderRadius: radius.pill,
     paddingHorizontal: 14,
-    height: 42,
   },
   input: { flex: 1, fontFamily: fonts.regular, fontSize: 16, color: colors.black, paddingVertical: 0 },
+  // Off-screen heading: names the screen for screen readers without changing the design.
+  srOnly: { position: "absolute", width: 1, height: 1, overflow: "hidden", opacity: 0 },
   filterRow: { paddingHorizontal: spacing.screen + 16, paddingTop: spacing.lg, zIndex: 2 },
   list: { paddingHorizontal: spacing.screen + 16, paddingTop: spacing.xl, paddingBottom: spacing.xxl, flexGrow: 1 },
   result: { flexDirection: "row", gap: spacing.xl, alignItems: "flex-start" },
   info: { flex: 1, gap: 2, paddingTop: 8 },
-  title: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, color: colors.black },
+  title: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 22, color: colors.black },
   author: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, color: colors.black, marginBottom: 2 },
   message: { alignItems: "center", gap: spacing.lg, paddingTop: 48 },
   messageText: { ...type.body, color: colors.grey, textAlign: "center" },

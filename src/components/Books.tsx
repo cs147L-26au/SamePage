@@ -145,7 +145,7 @@ export function StarRating({ rating, size = 16 }: { rating: number | null; size?
   }
   const stars = [1, 2, 3, 4, 5].map((i) => {
     const name = rating >= i - 0.25 ? "star" : rating >= i - 0.75 ? "star-half-full" : "star-outline";
-    return <MaterialCommunityIcons key={i} name={name} size={size} color={colors.black} />;
+    return <MaterialCommunityIcons key={i} name={name} size={size} color={colors.black} importantForAccessibility="no" />;
   });
   return (
     <View style={styles.stars} accessible accessibilityLabel={`Rated ${rating} out of 5`}>
@@ -158,10 +158,11 @@ const styles = StyleSheet.create({
   coverWrap: { borderRadius: 2, overflow: "hidden", backgroundColor: colors.pill },
   coverSelected: { borderWidth: 4, borderColor: colors.black },
   placeholder: { backgroundColor: colors.pill, padding: 6, justifyContent: "center" },
-  placeholderText: { fontFamily: fonts.medium, fontSize: 11, color: colors.grey, textAlign: "center" },
+  // colors.grey on the grey placeholder was only 3.46:1; colors.onPill is 5.28:1.
+  placeholderText: { fontFamily: fonts.medium, fontSize: 12, color: colors.onPill, textAlign: "center" },
   title: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 15, color: colors.black, marginTop: 6 },
   badge: { position: "absolute", top: -8, right: -8 },
   grid: { flexDirection: "row", flexWrap: "wrap" },
   stars: { flexDirection: "row", gap: 1 },
-  noRating: { fontFamily: fonts.regular, fontSize: 12, color: colors.grey },
+  noRating: { fontFamily: fonts.regular, fontSize: 13, color: colors.grey },
 });

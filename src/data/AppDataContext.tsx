@@ -31,7 +31,16 @@ type AppData = AppSnapshot & {
 const Ctx = createContext<AppData | null>(null);
 
 const EMPTY: AppSnapshot = {
-  profile: { id: "", name: "", handle: "", meetPreference: "either", neighborhood: "", radiusMiles: 10, places: [] },
+  profile: {
+    id: "",
+    name: "",
+    handle: "",
+    avatarUri: null,
+    meetPreference: "either",
+    neighborhood: "",
+    radiusMiles: 10,
+    places: [],
+  },
   shelf: [],
   availability: null,
   requests: [],

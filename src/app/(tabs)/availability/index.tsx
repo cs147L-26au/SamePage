@@ -6,20 +6,25 @@
  * - Bigger time labels (Severity 3)
  * - Note explaining availability must be updated weekly (Severity 3)
  * - Choose 30-minute or 1-hour blocks, and set your time zone (Severity 4)
+ * - Confirm takes you to a page that reads back what was saved, with a way
+ *   straight back to Home (./confirmed.tsx)
  */
+import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Button } from "../../components/Button";
-import { InfoNote } from "../../components/Controls";
-import { Screen } from "../../components/Screen";
-import { TimeZonePicker } from "../../components/TimeZonePicker";
-import { WeekStrip } from "../../components/WeekStrip";
-import { useAppData } from "../../data/AppDataContext";
-import { blankAvailability } from "../../data/repository";
-import { DAYS, formatClock, slotA11yLabel, todayIndex, totalFreeMinutes } from "../../data/time";
-import type { Availability, DayIndex } from "../../data/types";
-import { colors, fonts, radius, spacing, type } from "../../theme";
+import { Button } from "../../../components/Button";
+import { InfoNote } from "../../../components/Controls";
+import { Screen } from "../../../components/Screen";
+import { TimeZonePicker } from "../../../components/TimeZonePicker";
+import { WeekStrip } from "../../../components/WeekStrip";
+import { useAppData } from "../../../data/AppDataContext";
+import { blankAvailability } from "../../../data/repository";
+import { DAYS, formatClock, slotA11yLabel, todayIndex, totalFreeMinutes } from "../../../data/time";
+import type { Availability, DayIndex } from "../../../data/types";
+import { announce } from "../../../lib/a11y";
+import { a11y, colors, fonts, radius, spacing, type } from "../../../theme";
 
 /** The three columns of blocks: 7–11:30 AM, 12–4:30 PM, 5–9:30 PM (slot indices). */
 const COLUMNS = [
@@ -29,6 +34,7 @@ const COLUMNS = [
 ];
 
 export default function AvailabilityScreen() {
+  const router = useRouter();
   const { availability, saveAvailability } = useAppData();
   const saved = availability ?? blankAvailability();
   const [draft, setDraft] = useState<Availability>(saved);
@@ -61,10 +67,11 @@ export default function AvailabilityScreen() {
     setSaving(true);
     const ok = await saveAvailability(draft);
     setSaving(false);
-    if (ok) {
-      setJustSaved(true);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    }
+    if (!ok) return;
+    setJustSaved(true);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    // Read the saved times back and offer a way home.
+    router.push("/availability/confirmed");
   };
 
   const hours = Math.round((totalFreeMinutes(draft) / 60) * 10) / 10;
@@ -104,12 +111,17 @@ export default function AvailabilityScreen() {
             return (
               <Pressable
                 key={m}
-                onPress={() => setDraft({ ...draft, blockMinutes: m })}
+                onPress={() => {
+                  setDraft({ ...draft, blockMinutes: m });
+                  announce(m === 30 ? "Using 30 minute blocks" : "Using 1 hour blocks");
+                }}
+                accessible
                 accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
+                accessibilityState={{ checked: selected, selected }}
                 accessibilityLabel={m === 30 ? "30 minute blocks" : "1 hour blocks"}
                 style={[styles.segmentItem, selected && styles.segmentOn]}
               >
+                {selected ? <Feather name="check" size={13} color={colors.white} importantForAccessibility="no" /> : null}
                 <Text style={[styles.segmentText, selected && { color: colors.white }]}>{m === 30 ? "30 min" : "1 hr"}</Text>
               </Pressable>
             );
@@ -130,8 +142,11 @@ export default function AvailabilityScreen() {
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: on }}
                   accessibilityLabel={`${DAYS[day].long} ${slotA11yLabel(slot, draft.blockMinutes)}`}
+                  accessibilityHint={on ? "Marks you as busy at this time" : "Marks you as free at this time"}
+                  accessible
                   style={({ pressed }) => [styles.block, on && styles.blockOn, pressed && { opacity: 0.8 }]}
                 >
+                  {on ? <Feather name="check" size={14} color={colors.white} importantForAccessibility="no" /> : null}
                   <Text style={[styles.blockText, on && { color: colors.white }]}>
                     {formatClock((7 + slot / 2) * 60)}
                   </Text>
@@ -153,9 +168,22 @@ export default function AvailabilityScreen() {
           style={{ alignSelf: "center", minWidth: 140 }}
         />
         {justSaved && !dirty ? (
-          <Text style={styles.savedText} accessibilityLiveRegion="polite">
+          <Text style={styles.savedText} accessibilityLiveRegion="polite" accessibilityRole="alert">
             Your availability for this week is saved.
           </Text>
+        ) : null}
+        {justSaved && !dirty ? (
+          <Button
+            label="Go to Home"
+            icon="home"
+            variant="outline"
+            onPress={() => {
+              if (router.canDismiss()) router.dismissAll();
+              router.navigate("/");
+            }}
+            accessibilityHint="Leaves your availability saved and opens the home screen"
+            style={{ alignSelf: "center" }}
+          />
         ) : null}
       </View>
     </Screen>
@@ -178,21 +206,36 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     overflow: "hidden",
   },
-  segmentItem: { paddingHorizontal: 14, paddingVertical: 6 },
+  segmentItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    minHeight: a11y.tapTarget,
+  },
   segmentOn: { backgroundColor: colors.darkGreen },
   segmentText: { fontFamily: fonts.medium, fontSize: 14, color: colors.darkGreen },
   columns: { flexDirection: "row", gap: spacing.lg },
-  column: { flex: 1, gap: 10 },
+  column: { flex: 1, gap: 8 },
   colLabel: { fontFamily: fonts.bold, fontSize: 16, color: colors.black, height: 22, textAlign: "center" },
   block: {
+    flexDirection: "row",
+    gap: 3,
     backgroundColor: colors.pill,
     borderRadius: radius.md,
-    height: 34,
+    // 44pt so the blocks are comfortable to hit (WCAG 2.5.8) and the labels
+    // still fit when the system font is scaled up.
+    minHeight: a11y.tapTarget,
+    paddingVertical: 4,
+    paddingHorizontal: 2,
     alignItems: "center",
     justifyContent: "center",
   },
   blockOn: { backgroundColor: colors.darkGreen },
   blockText: { fontFamily: fonts.regular, fontSize: 16, color: colors.black },
-  footer: { alignItems: "center", gap: spacing.sm, marginTop: spacing.sm },
-  savedText: { ...type.bodySmall, color: colors.green },
+  // colors.black on colors.pill is 11.4:1; white on colors.darkGreen is 11.8:1.
+  footer: { alignItems: "center", gap: spacing.md, marginTop: spacing.sm },
+  savedText: { ...type.bodySmall, color: colors.green, textAlign: "center" },
 });

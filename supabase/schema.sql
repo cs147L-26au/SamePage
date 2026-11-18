@@ -11,6 +11,9 @@ create table profiles (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   handle text not null unique,
+  -- Profile photo. The app stores a file:// URI from the reader's own device,
+  -- so the picture lives on that device; nothing is uploaded.
+  avatar_uri text,
   meet_preference text not null default 'either'
     check (meet_preference in ('in_person', 'virtual', 'either')),
   neighborhood text default '',

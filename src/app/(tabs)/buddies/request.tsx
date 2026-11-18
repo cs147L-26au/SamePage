@@ -63,6 +63,7 @@ export default function RequestScreen() {
             <IconButton
               icon="help-circle"
               label="How SamePage works"
+              hint="Explains matching, requests and meetups"
               onPress={() => router.push("/buddies/how-it-works")}
               size={28}
               color={colors.darkGreen}
@@ -88,7 +89,12 @@ export default function RequestScreen() {
           />
         ))}
         <View style={[styles.addBook, { height: tileWidth * 1.5 }]}>
-          <IconButton icon="plus-circle" label="Add another book" onPress={() => router.push("/buddies/search")} />
+          <IconButton
+            icon="plus-circle"
+            label="Add another book"
+            hint="Search for a book to add to your shelf"
+            onPress={() => router.push("/buddies/search")}
+          />
         </View>
       </ScrollView>
 
@@ -120,14 +126,14 @@ export default function RequestScreen() {
 
       {/* Where to Meet */}
       <DisplayHeading style={styles.section}>Where to Meet</DisplayHeading>
-      <View style={styles.chips} accessibilityRole="radiogroup">
+      <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Where to meet">
         {(Object.keys(MEET_LABELS) as MeetPreference[]).map((m) => (
           <Chip key={m} label={MEET_LABELS[m]} selected={meet === m} onPress={() => setMeet(m)} style={styles.chip} />
         ))}
       </View>
       {needsLocation ? (
         <View style={styles.locationField}>
-          <Feather name="map-pin" size={18} color={colors.darkGreen} />
+          <Feather name="map-pin" size={18} color={colors.darkGreen} importantForAccessibility="no" />
           <TextInput
             value={location}
             onChangeText={setLocation}
@@ -144,7 +150,7 @@ export default function RequestScreen() {
 
       <View style={styles.footer}>
         {missing ? (
-          <Text style={styles.missing} accessibilityLiveRegion="polite">
+          <Text style={styles.missing} accessibilityLiveRegion="polite" accessibilityRole="alert">
             {missing}
           </Text>
         ) : null}
@@ -177,7 +183,7 @@ const styles = StyleSheet.create({
   summaryRow: { flexDirection: "row", gap: spacing.md },
   summaryDay: { fontFamily: fonts.bold, fontSize: 16, color: colors.darkGreen, width: 40 },
   summaryText: { fontFamily: fonts.regular, fontSize: 16, color: colors.black, flex: 1 },
-  tz: { ...type.caption, marginTop: 2 },
+  tz: { ...type.bodySmall, color: colors.grey, marginTop: 2 },
   chips: { flexDirection: "row", gap: spacing.sm },
   chip: { flex: 1, minWidth: 0 },
   locationField: {
@@ -189,7 +195,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     marginTop: spacing.md,
-    height: 44,
+    minHeight: 44,
+    paddingVertical: 4,
   },
   locationInput: { flex: 1, fontFamily: fonts.regular, fontSize: 16, color: colors.black, paddingVertical: 0 },
   virtualNote: { ...type.bodySmall, color: colors.grey, marginTop: spacing.md },

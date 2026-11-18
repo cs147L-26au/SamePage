@@ -28,6 +28,7 @@ export const seedProfile: Profile = {
   id: "00000000-0000-0000-0000-000000000001",
   name: "Katie H.",
   handle: "katie_heff",
+  avatarUri: null,
   meetPreference: "in_person",
   neighborhood: "Palo Alto",
   radiusMiles: 10,

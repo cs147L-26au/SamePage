@@ -32,7 +32,14 @@
         }
       ],
       "expo-image",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "SamePage uses your photos so you can set a profile picture.",
+          "cameraPermission": "SamePage uses the camera so you can take a profile picture."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

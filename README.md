@@ -37,12 +37,12 @@ Without a `.env`, the app still runs on built-in demo data (nothing is saved bet
 src/app/                 Screens (Expo Router). (tabs)/ is the bottom navigation bar.
   (tabs)/index.tsx         Home
   (tabs)/profile.tsx       Profile
-  (tabs)/availability.tsx  Calendar: weekly free time
+  (tabs)/availability/     Calendar: weekly free time → saved confirmation
   (tabs)/books/            Your Shelf → To Be Read list, book search
   (tabs)/buddies/          Request a Buddy hub → request form → sent; How SamePage Works
 src/components/          Shared UI (buttons, chips, book covers, week table, pickers)
 src/data/                App state (AppDataContext), database calls (repository), time helpers
-src/lib/                 Supabase client, Open Library API client
+src/lib/                 Supabase client, Open Library API client, profile photo + accessibility helpers
 src/theme/               Colors, fonts and spacing from our Figma design system
 supabase/schema.sql      Tables, policies and demo data
 ```
@@ -53,6 +53,8 @@ supabase/schema.sql      Tables, policies and demo data
 - `expo-image`: cached book covers from Open Library
 - `@react-native-community/slider`: meeting distance on Profile
 - `expo-haptics`: feedback when picking time blocks
+- `expo-image-picker`: take or choose a profile picture
+- `expo-file-system`: keep the chosen profile picture in the app's documents folder
 - `@expo-google-fonts/inter`, `@expo-google-fonts/instrument-serif`: typography
 - `@expo/vector-icons`: icons (Feather set used by our Figma design system)
 
