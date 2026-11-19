@@ -13,7 +13,11 @@ import { Button } from "../../components/Button";
 import { Card, IconButton } from "../../components/Controls";
 import { Screen } from "../../components/Screen";
 import { Header, SubHeading } from "../../components/Text";
-import { useAppData, usePendingIncoming, useUpcomingMatches } from "../../data/AppDataContext";
+import {
+  useAppData,
+  usePendingIncoming,
+  useUpcomingMatches,
+} from "../../data/AppDataContext";
 import { formatProposedAt } from "../../data/time";
 import { MEET_LABELS } from "../../data/types";
 import { colors, fonts, spacing, type } from "../../theme";
@@ -35,12 +39,16 @@ export default function HomeScreen() {
       <SubHeading>Reading Buddies</SubHeading>
       <Card style={styles.card}>
         {next ? (
-          <View accessible accessibilityLabel={`Next: reading ${next.bookTitle} with ${next.otherName ?? "your buddy"}`}>
+          <View
+            accessible
+            accessibilityLabel={`Next: reading ${next.bookTitle} with ${next.otherName ?? "your buddy"}`}
+          >
             <Text style={styles.cardTitle}>
               Reading “{next.bookTitle}” with {next.otherName ?? "your buddy"}
             </Text>
             <Text style={styles.cardBody}>
-              {formatProposedAt(next.proposedAt)} · {next.location || MEET_LABELS[next.meetPreference]}
+              {formatProposedAt(next.proposedAt)} ·{" "}
+              {next.location || MEET_LABELS[next.meetPreference]}
             </Text>
           </View>
         ) : (
@@ -54,7 +62,9 @@ export default function HomeScreen() {
             <Button
               label="Request a Buddy"
               size="sm"
-              onPress={() => router.push("/buddies/request")}
+              onPress={() =>
+                router.push("/buddies/request", { withAnchor: true })
+              }
               style={styles.cardButton}
             />
           </>
@@ -63,21 +73,33 @@ export default function HomeScreen() {
 
       {/* To Be Read shelf preview */}
       <View style={styles.shelfHeading}>
-        <SubHeading style={{ flex: 1 }}>Add to your To Be Read Bookshelf</SubHeading>
+        <SubHeading style={{ flex: 1 }}>
+          Add to your To Be Read Bookshelf
+        </SubHeading>
         <IconButton
           icon="plus-circle"
           label="Add a book to To Be Read"
           hint="Opens book search"
-          onPress={() => router.push("/books/search")}
+          onPress={() => router.push("/books/search", { withAnchor: true })}
         />
       </View>
       <View style={styles.row}>
         {tbr.length ? (
           tbr.map((b) => (
-            <BookTile key={b.key} book={b} width={tileWidth} onPress={() => router.push("/books/to-be-read")} accessibilityHint="Opens your To Be Read shelf" />
+            <BookTile
+              key={b.key}
+              book={b}
+              width={tileWidth}
+              onPress={() =>
+                router.push("/books/to-be-read", { withAnchor: true })
+              }
+              accessibilityHint="Opens your To Be Read shelf"
+            />
           ))
         ) : (
-          <Text style={[type.bodySmall, { color: colors.grey }]}>Your To Be Read shelf is empty. Tap + to add a book.</Text>
+          <Text style={[type.bodySmall, { color: colors.grey }]}>
+            Your To Be Read shelf is empty. Tap + to add a book.
+          </Text>
         )}
       </View>
 
@@ -97,7 +119,12 @@ const styles = StyleSheet.create({
   cardTitle: { fontFamily: fonts.medium, fontSize: 16, color: colors.black },
   cardBody: { ...type.bodySmall, color: colors.grey, marginTop: 4 },
   cardButton: { marginTop: spacing.md },
-  shelfHeading: { flexDirection: "row", alignItems: "center", marginTop: 44, gap: spacing.sm },
+  shelfHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 44,
+    gap: spacing.sm,
+  },
   row: { flexDirection: "row", gap: spacing.md, marginTop: spacing.lg },
   availability: { marginTop: 40 },
 });

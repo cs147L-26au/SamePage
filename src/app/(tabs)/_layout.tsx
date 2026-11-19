@@ -19,6 +19,7 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      backBehavior="history"
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
@@ -31,8 +32,17 @@ export default function TabsLayout() {
         },
         tabBarActiveTintColor: colors.white,
         tabBarInactiveTintColor: "rgba(255,255,255,0.72)",
-        tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: 11, marginTop: 2 },
-        tabBarBadgeStyle: { backgroundColor: colors.red, color: colors.white, fontFamily: fonts.semibold, fontSize: 11 },
+        tabBarLabelStyle: {
+          fontFamily: fonts.medium,
+          fontSize: 11,
+          marginTop: 2,
+        },
+        tabBarBadgeStyle: {
+          backgroundColor: colors.red,
+          color: colors.white,
+          fontFamily: fonts.semibold,
+          fontSize: 11,
+        },
       }}
     >
       <Tabs.Screen
@@ -40,7 +50,11 @@ export default function TabsLayout() {
         options={{
           title: "Profile",
           tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons name="account-circle-outline" size={ICON_SIZE + 2} color={color as string} />
+            <MaterialCommunityIcons
+              name="account-circle-outline"
+              size={ICON_SIZE + 2}
+              color={color as string}
+            />
           ),
         }}
       />
@@ -49,21 +63,31 @@ export default function TabsLayout() {
         options={{
           title: "Calendar",
           tabBarAccessibilityLabel: "Calendar, set your free time this week",
-          tabBarIcon: ({ color }) => <Feather name="calendar" size={ICON_SIZE} color={color as string} />,
+          tabBarIcon: ({ color }) => (
+            <Feather name="calendar" size={ICON_SIZE} color={color as string} />
+          ),
         }}
       />
       <Tabs.Screen
         name="index"
         options={{
           title: "Home",
-          tabBarIcon: ({ color }) => <Feather name="home" size={ICON_SIZE} color={color as string} />,
+          tabBarIcon: ({ color }) => (
+            <Feather name="home" size={ICON_SIZE} color={color as string} />
+          ),
         }}
       />
       <Tabs.Screen
         name="books"
         options={{
           title: "Books",
-          tabBarIcon: ({ color }) => <Feather name="book-open" size={ICON_SIZE} color={color as string} />,
+          tabBarIcon: ({ color }) => (
+            <Feather
+              name="book-open"
+              size={ICON_SIZE}
+              color={color as string}
+            />
+          ),
         }}
       />
       <Tabs.Screen
@@ -74,7 +98,9 @@ export default function TabsLayout() {
             ? `Reading Buddies, ${pending} new request${pending === 1 ? "" : "s"}`
             : "Reading Buddies",
           tabBarBadge: pending || undefined,
-          tabBarIcon: ({ color }) => <Feather name="users" size={ICON_SIZE} color={color as string} />,
+          tabBarIcon: ({ color }) => (
+            <Feather name="users" size={ICON_SIZE} color={color as string} />
+          ),
         }}
       />
     </Tabs>
