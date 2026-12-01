@@ -80,7 +80,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="books"
         options={{
-          title: "Books",
+          title: "Shelf",
           tabBarIcon: ({ color }) => (
             <Feather
               name="book-open"
