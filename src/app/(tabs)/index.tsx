@@ -6,8 +6,11 @@
  * - Book titles under each cover (Severity 4)
  * - "Request a Buddy" shortcut when you have no upcoming matches (Severity 4)
  */
+import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { BuddySheet } from "../../components/BuddySheet";
 import { BookTile, useTileWidth } from "../../components/Books";
 import { Button } from "../../components/Button";
 import { Card, IconButton } from "../../components/Controls";
@@ -30,6 +33,7 @@ export default function HomeScreen() {
   const tbr = shelf.filter((b) => b.status === "tbr").slice(0, 4);
   const tileWidth = useTileWidth(4);
   const next = matches[0];
+  const [showNext, setShowNext] = useState(false);
 
   return (
     <Screen contentStyle={styles.content}>
@@ -39,18 +43,24 @@ export default function HomeScreen() {
       <SubHeading>Reading Buddies</SubHeading>
       <Card style={styles.card}>
         {next ? (
-          <View
-            accessible
+          <Pressable
+            onPress={() => setShowNext(true)}
+            accessibilityRole="button"
             accessibilityLabel={`Next: reading ${next.bookTitle} with ${next.otherName ?? "your buddy"}`}
+            accessibilityHint="Shows details for this meetup"
+            style={({ pressed }) => [styles.nextRow, pressed && { opacity: 0.7 }]}
           >
-            <Text style={styles.cardTitle}>
-              Reading “{next.bookTitle}” with {next.otherName ?? "your buddy"}
-            </Text>
-            <Text style={styles.cardBody}>
-              {formatProposedAt(next.proposedAt)} ·{" "}
-              {next.location || MEET_LABELS[next.meetPreference]}
-            </Text>
-          </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>
+                Reading “{next.bookTitle}” with {next.otherName ?? "your buddy"}
+              </Text>
+              <Text style={styles.cardBody}>
+                {formatProposedAt(next.proposedAt)} ·{" "}
+                {next.location || MEET_LABELS[next.meetPreference]}
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={20} color={colors.grey} importantForAccessibility="no" />
+          </Pressable>
         ) : (
           <>
             <Text style={styles.cardTitle}>No Upcoming Matches</Text>
@@ -108,11 +118,13 @@ export default function HomeScreen() {
         onPress={() => router.push("/availability")}
         style={styles.availability}
       />
+      <BuddySheet request={showNext && next ? next : null} onClose={() => setShowNext(false)} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  nextRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   content: { paddingTop: 56 },
   header: { marginBottom: spacing.xxl },
   card: { marginTop: spacing.sm, minHeight: 80 },

@@ -31,7 +31,7 @@ create table shelf_books (
   cover_id int,                      -- Open Library cover id (filled in by the app)
   first_publish_year int,
   rating numeric,
-  status text not null check (status in ('reading', 'tbr')),
+  status text not null check (status in ('reading', 'tbr', 'finished')),
   added_at timestamptz default clock_timestamp(),  -- clock_timestamp keeps insert order
   unique (user_id, book_key)
 );
@@ -57,7 +57,7 @@ create table buddy_requests (
   meet_preference text check (meet_preference in ('in_person', 'virtual', 'either')),
   location text,
   availability_summary text,
-  status text not null default 'pending' check (status in ('pending', 'accepted', 'declined')),
+  status text not null default 'pending' check (status in ('pending', 'accepted', 'declined', 'cancelled')),
   created_at timestamptz default now()
 );
 
@@ -74,6 +74,13 @@ create policy "demo full access" on profiles for all using (true) with check (tr
 create policy "demo full access" on shelf_books for all using (true) with check (true);
 create policy "demo full access" on availability for all using (true) with check (true);
 create policy "demo full access" on buddy_requests for all using (true) with check (true);
+
+-- Newer Supabase projects don't let the app's key reach new tables until
+-- they're granted explicitly (otherwise: "permission denied for table ...").
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete
+  on table public.profiles, public.shelf_books, public.availability, public.buddy_requests
+  to anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Demo data (matches src/data/seed.ts)
@@ -99,6 +106,8 @@ insert into shelf_books (user_id, book_key, title, author, first_publish_year, s
   ('00000000-0000-0000-0000-000000000001', 'seed:these-hills', 'How Much of These Hills Is Gold', 'C Pam Zhang', 2020, 'tbr'),
   ('00000000-0000-0000-0000-000000000001', 'seed:lost-hours', 'The Book of Lost Hours', 'Hayley Gelfuso', 2025, 'tbr'),
   ('00000000-0000-0000-0000-000000000001', 'seed:fruit-fly', 'Fruit Fly', 'Josh Silver', null, 'tbr'),
+  ('00000000-0000-0000-0000-000000000001', 'seed:tomorrow', 'Tomorrow, and Tomorrow, and Tomorrow', 'Gabrielle Zevin', 2022, 'finished'),
+  ('00000000-0000-0000-0000-000000000001', 'seed:lessons-chemistry', 'Lessons in Chemistry', 'Bonnie Garmus', 2022, 'finished'),
   -- Other readers' shelves (used for "Read by Most Reading Buddies")
   ('00000000-0000-0000-0000-000000000002', 'seed:fruit-fly', 'Fruit Fly', 'Josh Silver', null, 'reading'),
   ('00000000-0000-0000-0000-000000000002', 'seed:anxious-people', 'Anxious People', 'Fredrik Backman', 2019, 'tbr'),

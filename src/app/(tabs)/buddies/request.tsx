@@ -138,8 +138,8 @@ export default function RequestScreen() {
           icon="chevron-right"
           iconPosition="end"
           size="sm"
-          onPress={() => router.push("/availability")}
-          accessibilityHint="Opens the calendar to change your free time"
+          onPress={() => router.push({ pathname: "/buddies/availability", params: { returnTo: "request" } })}
+          accessibilityHint="Opens the calendar to change your free time, then brings you back here"
         />
       </View>
       {summary.length ? (

@@ -21,6 +21,7 @@ export default function YourShelfScreen() {
   const { shelf } = useAppData();
   const reading = shelf.filter((b) => b.status === "reading");
   const tbr = shelf.filter((b) => b.status === "tbr");
+  const finished = shelf.filter((b) => b.status === "finished");
   const tileWidth = useTileWidth(4);
 
   // The book whose details sheet is open (null = closed).
@@ -59,6 +60,18 @@ export default function YourShelfScreen() {
         />
         <Button label="Add" size="lg" onPress={() => router.push("/books/search")} accessibilityHint="Search for a book to add" />
       </View>
+
+      {/* Finished (peer feedback): a sideways row at the bottom, like Currently Reading. */}
+      <SubHeading style={styles.section}>Finished</SubHeading>
+      {finished.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.readingRow}>
+          {finished.map((b) => (
+            <BookTile key={b.key} book={b} width={tileWidth} onPress={() => openBook(b)} accessibilityHint="Shows the summary and options for this book" />
+          ))}
+        </ScrollView>
+      ) : (
+        <Text style={styles.empty}>Books you finish show up here. Open a book and tap “Mark as Finished”.</Text>
+      )}
 
       <BookSheet book={selected} onClose={() => setOpenKey(null)} />
     </Screen>

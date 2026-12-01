@@ -3,8 +3,11 @@
  *
  * Feedback applied: info button that opens "How SamePage Works" (Severity 4).
  */
+import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { BuddySheet } from "../../../components/BuddySheet";
 import { Button } from "../../../components/Button";
 import { Card, IconButton } from "../../../components/Controls";
 import { Screen } from "../../../components/Screen";
@@ -54,6 +57,9 @@ export default function BuddiesScreen() {
   const incoming = usePendingIncoming();
   const matches = useUpcomingMatches();
   const outgoing = requests.filter((r) => r.direction === "outgoing" && r.status === "pending");
+  // Peer feedback: tap a match or request to see its details (and cancel it).
+  const [openId, setOpenId] = useState<string | null>(null);
+  const opened = requests.find((r) => r.id === openId) ?? null;
 
   return (
     <Screen
@@ -77,14 +83,24 @@ export default function BuddiesScreen() {
       <Card style={styles.card}>
         {matches.length ? (
           matches.map((m, i) => (
-            <View key={m.id} style={[i > 0 && styles.divider]} accessible>
-              <Text style={styles.cardTitle}>
-                “{m.bookTitle}” with {m.otherName ?? "your buddy"}
-              </Text>
-              <Text style={styles.cardBody}>
-                {formatProposedAt(m.proposedAt)} · {m.location || MEET_LABELS[m.meetPreference]}
-              </Text>
-            </View>
+            <Pressable
+              key={m.id}
+              onPress={() => setOpenId(m.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`“${m.bookTitle}” with ${m.otherName ?? "your buddy"}, ${formatProposedAt(m.proposedAt)}`}
+              accessibilityHint="Shows details for this meetup"
+              style={({ pressed }) => [styles.tapRow, i > 0 && styles.divider, pressed && styles.pressed]}
+            >
+              <View style={styles.flex}>
+                <Text style={styles.cardTitle}>
+                  “{m.bookTitle}” with {m.otherName ?? "your buddy"}
+                </Text>
+                <Text style={styles.cardBody}>
+                  {formatProposedAt(m.proposedAt)} · {m.location || MEET_LABELS[m.meetPreference]}
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={20} color={colors.grey} importantForAccessibility="no" />
+            </Pressable>
           ))
         ) : (
           <Text style={styles.cardTitle}>No Upcoming Matches</Text>
@@ -98,13 +114,22 @@ export default function BuddiesScreen() {
           // Peer feedback: white card, dark green book title, grey details.
           // (The red count badge was removed; the Buddies tab still shows the count.)
           <View key={r.id} style={styles.request}>
-            <View style={styles.requestBody} accessible accessibilityLabel={describeIncoming(r)}>
+            <Pressable
+              onPress={() => setOpenId(r.id)}
+              accessibilityRole="button"
+              accessibilityLabel={describeIncoming(r)}
+              accessibilityHint="Shows details for this request"
+              style={({ pressed }) => [styles.requestBody, styles.tapRow, pressed && styles.pressed]}
+            >
+              <View style={styles.flex}>
               <Text style={styles.requestTitle}>“{r.bookTitle}”</Text>
               <Text style={styles.requestFrom}>from {r.otherName ?? "a reader"}</Text>
               <Text style={styles.requestDetails}>
                 {formatMeetupShort(r.proposedAt)} · {r.meetPreference === "virtual" ? "Video call" : r.location || MEET_LABELS[r.meetPreference]}
               </Text>
-            </View>
+              </View>
+              <Feather name="chevron-right" size={20} color={colors.grey} importantForAccessibility="no" />
+            </Pressable>
             <View style={styles.requestActions}>
               <ResponseButton
                 label="Accept"
@@ -131,18 +156,30 @@ export default function BuddiesScreen() {
         <>
           <SubHeading style={styles.section}>Your Requests</SubHeading>
           {outgoing.map((r) => (
-            <View key={r.id} style={styles.outgoing} accessible>
-              <Text style={styles.cardTitle}>“{r.bookTitle}”</Text>
-              <Text style={styles.cardBody}>
-                {MEET_LABELS[r.meetPreference]}
-                {r.meetPreference !== "virtual" && r.location ? ` · ${r.location}` : ""} · Waiting for a buddy
-              </Text>
-            </View>
+            <Pressable
+              key={r.id}
+              onPress={() => setOpenId(r.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`Your request to read “${r.bookTitle}”, waiting for a buddy`}
+              accessibilityHint="Shows details, with an option to cancel"
+              style={({ pressed }) => [styles.outgoing, styles.tapRow, pressed && styles.pressed]}
+            >
+              <View style={styles.flex}>
+                <Text style={styles.cardTitle}>“{r.bookTitle}”</Text>
+                <Text style={styles.cardBody}>
+                  {MEET_LABELS[r.meetPreference]}
+                  {r.meetPreference !== "virtual" && r.location ? ` · ${r.location}` : ""} · Waiting for a buddy
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={20} color={colors.grey} importantForAccessibility="no" />
+            </Pressable>
           ))}
         </>
       ) : null}
 
       <Button label="Request a Buddy" onPress={() => router.push("/buddies/request")} style={styles.cta} />
+
+      <BuddySheet request={opened} onClose={() => setOpenId(null)} />
     </Screen>
   );
 }
@@ -152,6 +189,9 @@ const styles = StyleSheet.create({
   content: { paddingTop: spacing.sm },
   header: { marginBottom: spacing.xl },
   card: { marginTop: spacing.sm, minHeight: 80 },
+  tapRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  flex: { flex: 1 },
+  pressed: { backgroundColor: colors.hairline },
   divider: { borderTopWidth: 1, borderTopColor: colors.hairline, marginTop: spacing.md, paddingTop: spacing.md },
   cardTitle: { fontFamily: fonts.semibold, fontSize: 16, color: colors.black },
   cardBody: { ...type.bodySmall, color: colors.grey, marginTop: 2 },

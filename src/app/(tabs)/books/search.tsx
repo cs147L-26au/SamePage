@@ -16,7 +16,7 @@ import { BackButton } from "../../../components/Controls";
 import { FilterMenu, type FilterOption } from "../../../components/FilterMenu";
 import { useAppData } from "../../../data/AppDataContext";
 import { announce } from "../../../lib/a11y";
-import type { Book, ShelfStatus } from "../../../data/types";
+import { SHELF_LABELS, type Book, type ShelfStatus } from "../../../data/types";
 import { searchBooks } from "../../../lib/openLibrary";
 import { colors, fonts, radius, spacing, type } from "../../../theme";
 
@@ -29,8 +29,16 @@ const SORTS: FilterOption<Sort>[] = [
 
 type Status = "idle" | "loading" | "done" | "error";
 
+/** The three sections a book can be added to, in button order. */
+const SECTIONS: ShelfStatus[] = ["tbr", "reading", "finished"];
+const SECTION_BUTTON_LABELS: Record<ShelfStatus, string> = {
+  tbr: "To Be Read",
+  reading: "Reading",
+  finished: "Finished",
+};
+
 export default function SearchScreen() {
-  const { shelf, addBook, removeBook } = useAppData();
+  const { shelf, addBook, moveBook, removeBook } = useAppData();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Book[]>([]);
   const [status, setStatus] = useState<Status>("idle");
@@ -85,15 +93,22 @@ export default function SearchScreen() {
     return m;
   }, [shelf]);
 
-  /** The button is a toggle: add the book, or take it back off the shelf. */
-  const toggleShelf = async (book: Book, status: ShelfStatus | undefined) => {
-    if (status === undefined) {
-      const ok = await addBook(book, "tbr");
-      if (ok) announce(`${book.title} added to your To Be Read shelf`);
-      return;
+  /**
+   * Three buttons per result (peer feedback): To Be Read, Reading, Finished.
+   * Tapping one adds the book to that section, moves it there if it's already on
+   * your shelf, or takes it back off the shelf if it's already in that section.
+   */
+  const setSection = async (book: Book, section: ShelfStatus, current: ShelfStatus | undefined) => {
+    if (current === undefined) {
+      const ok = await addBook(book, section);
+      if (ok) announce(`${book.title} added to ${SHELF_LABELS[section]}`);
+    } else if (current === section) {
+      const ok = await removeBook(book.key);
+      if (ok) announce(`${book.title} removed from your shelf`);
+    } else {
+      const ok = await moveBook(book.key, section);
+      if (ok) announce(`${book.title} moved to ${SHELF_LABELS[section]}`);
     }
-    const ok = await removeBook(book.key);
-    if (ok) announce(`${book.title} removed from your shelf`);
   };
 
   return (
@@ -149,9 +164,6 @@ export default function SearchScreen() {
         }
         renderItem={({ item }) => {
           const shelfStatus = onShelf.get(item.key);
-          const added = shelfStatus !== undefined;
-          const label =
-            shelfStatus === "reading" ? "On Your Shelf" : added ? "Added to To Be Read" : "Add to To Be Read";
           return (
             <View style={styles.result}>
               <BookCover book={item} width={86} />
@@ -162,21 +174,30 @@ export default function SearchScreen() {
                   {item.year ? ` · ${item.year}` : ""}
                 </Text>
                 <StarRating rating={item.rating} />
-                <Button
-                  label={label}
-                  icon={added ? "check" : "plus"}
-                  variant="dark"
-                  size="sm"
-                  selected={added}
-                  onPress={() => void toggleShelf(item, shelfStatus)}
-                  accessibilityLabel={`${label}: ${item.title}`}
-                  accessibilityHint={
-                    added
-                      ? `Removes ${item.title} from your shelf`
-                      : `Adds ${item.title} to your To Be Read shelf`
-                  }
-                  style={{ marginTop: 8 }}
-                />
+                <View style={styles.sectionButtons} accessibilityRole="radiogroup" accessibilityLabel={`Shelf for ${item.title}`}>
+                  {SECTIONS.map((section) => {
+                    const on = shelfStatus === section;
+                    return (
+                      <Button
+                        key={section}
+                        label={SECTION_BUTTON_LABELS[section]}
+                        icon={on ? "check" : undefined}
+                        variant={on ? "dark" : "outline"}
+                        size="sm"
+                        selected={on}
+                        onPress={() => void setSection(item, section, shelfStatus)}
+                        accessibilityLabel={`${SHELF_LABELS[section]}: ${item.title}`}
+                        accessibilityHint={
+                          on
+                            ? `Removes ${item.title} from your shelf`
+                            : shelfStatus
+                              ? `Moves ${item.title} to ${SHELF_LABELS[section]}`
+                              : `Adds ${item.title} to ${SHELF_LABELS[section]}`
+                        }
+                      />
+                    );
+                  })}
+                </View>
               </View>
             </View>
           );
@@ -211,6 +232,7 @@ const styles = StyleSheet.create({
   srOnly: { position: "absolute", width: 1, height: 1, overflow: "hidden", opacity: 0 },
   filterRow: { paddingHorizontal: spacing.screen + 16, paddingTop: spacing.lg, zIndex: 2 },
   list: { paddingHorizontal: spacing.screen + 16, paddingTop: spacing.xl, paddingBottom: spacing.xxl, flexGrow: 1 },
+  sectionButtons: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
   result: { flexDirection: "row", gap: spacing.xl, alignItems: "flex-start" },
   info: { flex: 1, gap: 2, paddingTop: 8 },
   title: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 22, color: colors.black },

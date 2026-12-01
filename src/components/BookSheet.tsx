@@ -2,15 +2,15 @@
  * Book details sheet (peer feedback: tap a book on the shelf to read its summary).
  *
  * Slides up over Your Shelf / To Be Read with the cover, author, rating, the
- * summary from Open Library, and the same actions the shelf offered before
- * (Start Reading / Move to To Be Read, Remove).
+ * summary from Open Library, and buttons to move it between Currently Reading,
+ * To Be Read and Finished, or remove it.
  */
 import { Feather } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppData } from "../data/AppDataContext";
-import type { ShelfBook } from "../data/types";
+import { SHELF_LABELS, type ShelfBook, type ShelfStatus } from "../data/types";
 import { announce } from "../lib/a11y";
 import { fetchSummary } from "../lib/openLibrary";
 import { colors, fonts, radius, spacing, type } from "../theme";
@@ -40,12 +40,27 @@ export function BookSheet({ book, onClose }: { book: ShelfBook | null; onClose: 
   }, [book?.key, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!book) return null;
-  const isReading = book.status === "reading";
+  // The most likely next step is the main button; the other section is the second.
+  const moves: Record<ShelfStatus, { label: string; to: ShelfStatus }[]> = {
+    tbr: [
+      { label: "Start Reading", to: "reading" },
+      { label: "Mark as Finished", to: "finished" },
+    ],
+    reading: [
+      { label: "Mark as Finished", to: "finished" },
+      { label: "Move to To Be Read", to: "tbr" },
+    ],
+    finished: [
+      { label: "Start Reading", to: "reading" },
+      { label: "Move to To Be Read", to: "tbr" },
+    ],
+  };
+  const [mainMove, otherMove] = moves[book.status];
 
-  const move = async () => {
-    const ok = await moveBook(book.key, isReading ? "tbr" : "reading");
+  const move = async (to: ShelfStatus) => {
+    const ok = await moveBook(book.key, to);
     if (ok) {
-      announce(`${book.title} moved to ${isReading ? "To Be Read" : "Currently Reading"}`);
+      announce(`${book.title} moved to ${SHELF_LABELS[to]}`);
       onClose();
     }
   };
@@ -86,7 +101,7 @@ export function BookSheet({ book, onClose }: { book: ShelfBook | null; onClose: 
               <Text style={styles.author}>{book.author}</Text>
               {book.year ? <Text style={styles.small}>First published {book.year}</Text> : null}
               <StarRating rating={book.rating} />
-              <Text style={styles.shelfLabel}>{isReading ? "Currently Reading" : "To Be Read"}</Text>
+              <Text style={styles.shelfLabel}>{SHELF_LABELS[book.status]}</Text>
             </View>
           </View>
 
@@ -113,12 +128,11 @@ export function BookSheet({ book, onClose }: { book: ShelfBook | null; onClose: 
         </ScrollView>
 
         <View style={styles.actions}>
-          <Button
-            label={isReading ? "Move to To Be Read" : "Start Reading"}
-            onPress={() => void move()}
-            style={styles.actionMain}
-          />
-          <Button label="Remove" variant="danger" icon="trash-2" onPress={remove} accessibilityLabel={`Remove ${book.title} from your shelf`} />
+          <View style={styles.actionRow}>
+            <Button label={mainMove.label} onPress={() => void move(mainMove.to)} style={styles.actionMain} />
+            <Button label="Remove" variant="danger" icon="trash-2" onPress={remove} accessibilityLabel={`Remove ${book.title} from your shelf`} />
+          </View>
+          <Button label={otherMove.label} variant="outline" onPress={() => void move(otherMove.to)} style={styles.actionWide} />
         </View>
       </SafeAreaView>
     </Modal>
@@ -167,13 +181,14 @@ const styles = StyleSheet.create({
   muted: { ...type.body, color: colors.grey },
   errorRow: { gap: spacing.sm, alignItems: "flex-start" },
   actions: {
-    flexDirection: "row",
-    gap: spacing.md,
+    gap: spacing.sm,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
     paddingBottom: spacing.md,
     borderTopWidth: 1,
     borderTopColor: colors.hairline,
   },
+  actionRow: { flexDirection: "row", gap: spacing.md },
   actionMain: { flex: 1, alignSelf: "stretch" },
+  actionWide: { alignSelf: "stretch" },
 });

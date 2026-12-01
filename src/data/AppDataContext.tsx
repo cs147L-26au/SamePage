@@ -25,6 +25,8 @@ type AppData = AppSnapshot & {
   removeBook: (key: string) => Promise<boolean>;
   saveAvailability: (a: Availability) => Promise<boolean>;
   respond: (id: string, status: RequestStatus) => Promise<boolean>;
+  /** Unsend a request you sent, or call off an accepted meetup. */
+  cancelRequest: (id: string) => Promise<boolean>;
   sendRequest: (r: NewRequest) => Promise<BuddyRequest | null>;
 };
 
@@ -163,14 +165,21 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
       respond: (id, status) =>
         optimistic(
-          status === "accepted" ? "accept that request" : "decline that request",
+          status === "accepted" ? "accept that request" : status === "cancelled" ? "cancel that request" : "decline that request",
           (d) => ({
             ...d,
             requests: d.requests
               .map((r) => (r.id === id ? { ...r, status } : r))
-              .filter((r) => r.status !== "declined"),
+              .filter((r) => r.status !== "declined" && r.status !== "cancelled"),
           }),
           () => repo.respondToRequest(id, status),
+        ),
+
+      cancelRequest: (id) =>
+        optimistic(
+          "cancel that request",
+          (d) => ({ ...d, requests: d.requests.filter((r) => r.id !== id) }),
+          () => repo.respondToRequest(id, "cancelled"),
         ),
 
       sendRequest: async (r) => {

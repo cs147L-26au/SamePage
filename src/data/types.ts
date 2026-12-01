@@ -12,7 +12,14 @@ export type Book = {
   rating: number | null;
 };
 
-export type ShelfStatus = "reading" | "tbr";
+export type ShelfStatus = "reading" | "tbr" | "finished";
+
+/** Section names as shown in the app. */
+export const SHELF_LABELS: Record<ShelfStatus, string> = {
+  tbr: "To Be Read",
+  reading: "Currently Reading",
+  finished: "Finished",
+};
 
 export type ShelfBook = Book & {
   status: ShelfStatus;
@@ -50,13 +57,16 @@ export type Availability = {
   slots: Record<DayIndex, number[]>;
 };
 
-export type RequestStatus = "pending" | "accepted" | "declined";
+/** "cancelled" = a sent request was unsent, or an accepted meetup was called off. */
+export type RequestStatus = "pending" | "accepted" | "declined" | "cancelled";
 
 export type BuddyRequest = {
   id: string;
   direction: "incoming" | "outgoing";
   /** Name of the other reader (the sender for incoming requests). */
   otherName: string | null;
+  /** The other reader's @handle, when known. */
+  otherHandle: string | null;
   bookKey: string | null;
   bookTitle: string;
   coverId: number | null;

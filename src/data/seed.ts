@@ -49,6 +49,8 @@ export const seedShelf: ShelfBook[] = [
   book("seed:these-hills", "How Much of These Hills Is Gold", "C Pam Zhang", "tbr", 2020),
   book("seed:lost-hours", "The Book of Lost Hours", "Hayley Gelfuso", "tbr", 2025),
   book("seed:fruit-fly", "Fruit Fly", "Josh Silver", "tbr"),
+  book("seed:tomorrow", "Tomorrow, and Tomorrow, and Tomorrow", "Gabrielle Zevin", "finished", 2022),
+  book("seed:lessons-chemistry", "Lessons in Chemistry", "Bonnie Garmus", "finished", 2022),
 ];
 
 /** How many other readers have each book on their shelf (for the "Read by Most Reading Buddies" sort). */
@@ -69,6 +71,7 @@ export function seedRequests(): BuddyRequest[] {
       id: "seed-req-1",
       direction: "incoming",
       otherName: "Maria",
+      otherHandle: "maria_reads",
       bookKey: "seed:fruit-fly",
       bookTitle: "Fruit Fly",
       coverId: null,
@@ -83,6 +86,7 @@ export function seedRequests(): BuddyRequest[] {
       id: "seed-req-2",
       direction: "incoming",
       otherName: "Jordan",
+      otherHandle: "jordan_j",
       bookKey: "seed:midnight-library",
       bookTitle: "The Midnight Library",
       coverId: null,
@@ -97,6 +101,7 @@ export function seedRequests(): BuddyRequest[] {
       id: "seed-req-3",
       direction: "incoming",
       otherName: "Priya",
+      otherHandle: "priya_p",
       bookKey: "seed:anxious-people",
       bookTitle: "Anxious People",
       coverId: null,

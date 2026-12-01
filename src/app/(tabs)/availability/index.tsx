@@ -8,14 +8,16 @@
  * - Choose 30-minute or 1-hour blocks, and set your time zone (Severity 4)
  * - Confirm takes you to a page that reads back what was saved, with a way
  *   straight back to Home (./confirmed.tsx)
+ * - Opened from the Request a Buddy form (?returnTo=request), Confirm saves and
+ *   goes straight back to the form instead (peer feedback)
  */
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Button } from "../../../components/Button";
-import { InfoNote } from "../../../components/Controls";
+import { BackButton, InfoNote } from "../../../components/Controls";
 import { Screen } from "../../../components/Screen";
 import { TimeZonePicker } from "../../../components/TimeZonePicker";
 import { WeekStrip } from "../../../components/WeekStrip";
@@ -35,6 +37,9 @@ const COLUMNS = [
 
 export default function AvailabilityScreen() {
   const router = useRouter();
+  // Set when the Request a Buddy form opened this screen (see buddies/availability.tsx).
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
+  const fromRequest = returnTo === "request";
   const { availability, saveAvailability } = useAppData();
   const saved = availability ?? blankAvailability();
   const [draft, setDraft] = useState<Availability>(saved);
@@ -70,6 +75,12 @@ export default function AvailabilityScreen() {
     if (!ok) return;
     setJustSaved(true);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    if (fromRequest) {
+      // Back to the request form, which now shows the updated summary.
+      announce("Availability saved");
+      router.back();
+      return;
+    }
     // Read the saved times back and offer a way home.
     router.push("/availability/confirmed");
   };
@@ -77,7 +88,16 @@ export default function AvailabilityScreen() {
   const hours = Math.round((totalFreeMinutes(draft) / 60) * 10) / 10;
 
   return (
-    <Screen contentStyle={styles.content}>
+    <Screen
+      contentStyle={styles.content}
+      top={
+        fromRequest ? (
+          <View style={styles.topBar}>
+            <BackButton label="Go back to your request" />
+          </View>
+        ) : undefined
+      }
+    >
       <Text style={styles.title} accessibilityRole="header">
         Select Your Free Time This Week to Read
       </Text>
@@ -163,6 +183,7 @@ export default function AvailabilityScreen() {
           icon={justSaved && !dirty ? "check" : undefined}
           size="lg"
           onPress={() => void confirm()}
+          accessibilityHint={fromRequest ? "Saves your free time and returns to your request" : undefined}
           loading={saving}
           disabled={!dirty && !(availability === null && totalFreeMinutes(draft) > 0)}
           style={{ alignSelf: "center", minWidth: 140 }}
@@ -172,7 +193,7 @@ export default function AvailabilityScreen() {
             Your availability for this week is saved.
           </Text>
         ) : null}
-        {justSaved && !dirty ? (
+        {justSaved && !dirty && !fromRequest ? (
           <Button
             label="Go to Home"
             icon="home"
@@ -191,6 +212,7 @@ export default function AvailabilityScreen() {
 }
 
 const styles = StyleSheet.create({
+  topBar: { paddingHorizontal: spacing.screen, paddingTop: spacing.md },
   content: { paddingTop: spacing.xl, gap: spacing.lg },
   title: { ...type.subHeading, textAlign: "center", paddingHorizontal: spacing.xl },
   note: { marginTop: 0 },

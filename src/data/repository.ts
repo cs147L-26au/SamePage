@@ -153,7 +153,7 @@ export async function loadSnapshot(): Promise<AppSnapshot> {
       .from("buddy_requests")
       .select("*")
       .or(`to_user.eq.${me},from_user.eq.${me}`)
-      .neq("status", "declined")
+      .not("status", "in", "(declined,cancelled)")
       .order("created_at", { ascending: false }),
   ]);
 
@@ -167,12 +167,17 @@ export async function loadSnapshot(): Promise<AppSnapshot> {
     ...new Set(requestRows.map((r) => (r.from_user === me ? r.to_user : r.from_user)).filter(Boolean)),
   ] as string[];
   const names: Record<string, string> = {};
+  const handles: Record<string, string | null> = {};
   if (otherIds.length) {
-    const rows = check(await supabase.from("profiles").select("id,name").in("id", otherIds)) as {
+    const rows = check(await supabase.from("profiles").select("id,name,handle").in("id", otherIds)) as {
       id: string;
       name: string;
+      handle: string | null;
     }[];
-    rows.forEach((p) => (names[p.id] = p.name));
+    rows.forEach((p) => {
+      names[p.id] = p.name;
+      handles[p.id] = p.handle;
+    });
   }
 
   const requests: BuddyRequest[] = requestRows.map((r) => {
@@ -182,6 +187,7 @@ export async function loadSnapshot(): Promise<AppSnapshot> {
       id: r.id,
       direction: outgoing ? "outgoing" : "incoming",
       otherName: otherId ? (names[otherId] ?? "A reader") : null,
+      otherHandle: otherId ? (handles[otherId] ?? null) : null,
       bookKey: r.book_key,
       bookTitle: r.book_title,
       coverId: r.cover_id,
@@ -322,6 +328,7 @@ export async function createRequest(req: NewRequest): Promise<BuddyRequest> {
   const base: Omit<BuddyRequest, "id"> = {
     direction: "outgoing",
     otherName: null,
+    otherHandle: null,
     bookKey: req.book.key,
     bookTitle: req.book.title,
     coverId: req.book.coverId,
