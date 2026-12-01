@@ -21,15 +21,24 @@ Supabase and the Open Library API for CS 147L.
    npm start           # Expo Go
    ```
 
-Without a `.env`, the app still runs on built-in demo data (nothing is saved between launches).
+4. Tap **Sign up** to make an account (any email and a password of 6+ characters), or log in with an
+   account we gave you. Every new account starts with a starter shelf and three buddy requests from
+   demo readers, so all of our tasks can be tried right away.
+
+Without a `.env`, the app skips sign-in and runs on built-in demo data (nothing is saved between launches).
 
 ## Set up the database (team only, once)
 
 1. Create a Supabase project.
 2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and run it. This creates the tables
    and the demo data (Katie H.'s shelf and three incoming buddy requests).
-3. Copy `.env.example` to `.env` and fill in the URL and anon key from
-   **Project Settings → API**.
+3. Copy `.env.example` to `.env` and fill in the URL and publishable (anon) key from the
+   project's **Connect** dialog or **Settings → API Keys**.
+4. Sign-in uses Supabase Auth with email + password. Under **Authentication → Sign In / Providers →
+   Email**, keep Email enabled and turn **Confirm email** off, so testers can log in right after
+   signing up. (With it on, the app tells new users to tap the link in their email first.)
+5. Updating a database made from an older `schema.sql`? Run the files in `supabase/migrations/`
+   instead; they keep existing data.
 
 ## What's where
 
@@ -45,6 +54,7 @@ src/data/                App state (AppDataContext), database calls (repository)
 src/lib/                 Supabase client, Open Library API client, profile photo + accessibility helpers
 src/theme/               Colors, fonts and spacing from our Figma design system
 supabase/schema.sql      Tables, policies and demo data
+supabase/migrations/     Changes for databases made from an earlier schema.sql
 ```
 
 ## Libraries beyond the starter

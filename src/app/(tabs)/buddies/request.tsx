@@ -9,7 +9,7 @@
  */
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { BookTile, useTileWidth } from "../../../components/Books";
 import { Button } from "../../../components/Button";
@@ -23,13 +23,23 @@ import { colors, fonts, radius, spacing, type } from "../../../theme";
 
 export default function RequestScreen() {
   const router = useRouter();
-  const { shelf, availability, profile, sendRequest } = useAppData();
+  const { shelf, availability, profile, sendRequest, saveProfile } = useAppData();
   const reading = shelf.filter((b) => b.status === "reading");
   const toBeRead = shelf.filter((b) => b.status === "tbr");
   const books = [...reading, ...toBeRead];
   const [bookKey, setBookKey] = useState<string | null>(null);
   const [meet, setMeet] = useState<MeetPreference>(profile.meetPreference);
+  // "Where" is shared with Profile (peer feedback): it starts as your profile's
+  // Where, follows it if that changes, and anything typed here is saved back to it.
   const [location, setLocation] = useState(profile.neighborhood);
+  const [locationEdited, setLocationEdited] = useState(false);
+  useEffect(() => {
+    if (!locationEdited) setLocation(profile.neighborhood);
+  }, [profile.neighborhood, locationEdited]);
+  const syncLocationToProfile = () => {
+    const where = location.trim();
+    if (where && where !== profile.neighborhood) void saveProfile({ ...profile, neighborhood: where });
+  };
   const [sending, setSending] = useState(false);
   const tileWidth = useTileWidth(4);
 
@@ -46,6 +56,7 @@ export default function RequestScreen() {
 
   const submit = async () => {
     if (!book || missing) return;
+    if (needsLocation) syncLocationToProfile();
     setSending(true);
     const created = await sendRequest({
       book: { key: book.key, title: book.title, coverId: book.coverId },
@@ -168,14 +179,22 @@ export default function RequestScreen() {
           <Feather name="map-pin" size={18} color={colors.darkGreen} importantForAccessibility="no" />
           <TextInput
             value={location}
-            onChangeText={setLocation}
+            onChangeText={(t) => {
+              setLocation(t);
+              setLocationEdited(true);
+            }}
+            onBlur={syncLocationToProfile}
             placeholder="Neighborhood or place, e.g. Coupa Cafe"
             placeholderTextColor={colors.grey}
             style={styles.locationInput}
             accessibilityLabel="Where you'd like to meet"
+            accessibilityHint="Also updates the Where on your profile"
             returnKeyType="done"
           />
         </View>
+      ) : null}
+      {needsLocation ? (
+        <Text style={styles.syncNote}>Same as the Where on your profile. Changing it here updates both.</Text>
       ) : (
         <Text style={styles.virtualNote}>You'll get a video call link once a buddy accepts.</Text>
       )}
@@ -239,6 +258,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   locationInput: { flex: 1, fontFamily: fonts.regular, fontSize: 16, color: colors.black, paddingVertical: 0 },
+  syncNote: { ...type.caption, color: colors.grey, marginTop: 6 },
   virtualNote: { ...type.bodySmall, color: colors.grey, marginTop: spacing.md },
   footer: { marginTop: spacing.xxl, gap: spacing.sm },
   missing: { ...type.bodySmall, color: colors.grey, textAlign: "center" },

@@ -5,7 +5,7 @@
  * the tables defined in supabase/schema.sql. Without it, the same functions
  * work on an in-memory copy of the demo data so the app still runs.
  */
-import { CURRENT_USER_ID, supabase } from "../lib/supabase";
+import { getCurrentUserId, supabase } from "../lib/supabase";
 import { seedBuddyCounts, seedProfile, seedRequests, seedShelf } from "./seed";
 import { currentWeekStart, deviceTimeZone, emptySlots } from "./time";
 import type {
@@ -138,7 +138,12 @@ const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 export async function loadSnapshot(): Promise<AppSnapshot> {
   if (!supabase) return clone(local);
-  const me = CURRENT_USER_ID;
+  const me = getCurrentUserId();
+
+  // A reader who just signed up has no profile row yet: create it (with the
+  // demo starter data) the first time they open the app.
+  const existing = check(await supabase.from("profiles").select("id").eq("id", me).maybeSingle()) as { id: string } | null;
+  if (!existing) await createProfileForNewReader(me);
 
   const [profileRes, shelfRes, availabilityRes, requestRes] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", me).single(),
@@ -252,7 +257,7 @@ export async function addShelfBook(b: Book, status: ShelfStatus): Promise<ShelfB
   check(
     await supabase.from("shelf_books").upsert(
       {
-        user_id: CURRENT_USER_ID,
+        user_id: getCurrentUserId(),
         book_key: b.key,
         title: b.title,
         author: b.author,
@@ -278,7 +283,7 @@ export async function updateShelfBook(key: string, patch: Partial<Pick<ShelfBook
   if (patch.coverId !== undefined) update.cover_id = patch.coverId;
   if (patch.rating !== undefined) update.rating = patch.rating;
   if (patch.year !== undefined) update.first_publish_year = patch.year;
-  check(await supabase.from("shelf_books").update(update).eq("user_id", CURRENT_USER_ID).eq("book_key", key));
+  check(await supabase.from("shelf_books").update(update).eq("user_id", getCurrentUserId()).eq("book_key", key));
 }
 
 export async function removeShelfBook(key: string): Promise<void> {
@@ -286,7 +291,7 @@ export async function removeShelfBook(key: string): Promise<void> {
     local.shelf = local.shelf.filter((b) => b.key !== key);
     return;
   }
-  check(await supabase.from("shelf_books").delete().eq("user_id", CURRENT_USER_ID).eq("book_key", key));
+  check(await supabase.from("shelf_books").delete().eq("user_id", getCurrentUserId()).eq("book_key", key));
 }
 
 export async function saveAvailability(a: Availability): Promise<void> {
@@ -297,7 +302,7 @@ export async function saveAvailability(a: Availability): Promise<void> {
   check(
     await supabase.from("availability").upsert(
       {
-        user_id: CURRENT_USER_ID,
+        user_id: getCurrentUserId(),
         week_start: a.weekStart,
         time_zone: a.timeZone,
         block_minutes: a.blockMinutes,
@@ -348,7 +353,7 @@ export async function createRequest(req: NewRequest): Promise<BuddyRequest> {
     await supabase
       .from("buddy_requests")
       .insert({
-        from_user: CURRENT_USER_ID,
+        from_user: getCurrentUserId(),
         to_user: null, // open request: matched with a buddy later
         book_key: req.book.key,
         book_title: req.book.title,
@@ -366,4 +371,89 @@ export async function createRequest(req: NewRequest): Promise<BuddyRequest> {
 /** Default availability for a new week. */
 export function blankAvailability(): Availability {
   return { weekStart: currentWeekStart(), timeZone: deviceTimeZone(), blockMinutes: 30, slots: emptySlots() };
+}
+
+/* ------------------------------------------------------------------ */
+/* New accounts                                                        */
+/* ------------------------------------------------------------------ */
+
+/** Demo readers from supabase/schema.sql who send every new account a request (Wizard of Oz). */
+const DEMO_SENDERS = [
+  { id: "00000000-0000-0000-0000-000000000002", requestIndex: 0 }, // Maria
+  { id: "00000000-0000-0000-0000-000000000003", requestIndex: 1 }, // Jordan
+  { id: "00000000-0000-0000-0000-000000000004", requestIndex: 2 }, // Priya
+];
+
+/** "katie_heff@stanford.edu" -> "katie_heff" (letters, numbers, _ and . only). */
+function handleFrom(text: string): string {
+  return text.split("@")[0].toLowerCase().replace(/[^a-z0-9_.]/g, "").slice(0, 20) || "reader";
+}
+
+/**
+ * Make the profile row for a reader who just signed up, using the name and
+ * username they typed on the sign-up screen. Like the demo account, a new
+ * account starts with the starter shelf and three requests from demo readers,
+ * so usability-test participants can do every task right away.
+ */
+async function createProfileForNewReader(me: string): Promise<void> {
+  if (!supabase) return;
+  const { data } = await supabase.auth.getUser();
+  const meta = (data.user?.user_metadata ?? {}) as { name?: string; handle?: string };
+  const name = meta.name?.trim() || handleFrom(data.user?.email ?? "Reader");
+  let handle = handleFrom(meta.handle || data.user?.email || "reader");
+
+  const insertProfile = (h: string) =>
+    supabase!.from("profiles").insert({
+      id: me,
+      name,
+      handle: h,
+      meet_preference: "either",
+      neighborhood: "",
+      radius_miles: 10,
+      places: [],
+    });
+  let res = await insertProfile(handle);
+  if (res.error?.code === "23505") {
+    // Username taken since sign-up: add a few digits so the account still works.
+    handle = `${handle.slice(0, 15)}${Math.floor(1000 + Math.random() * 9000)}`;
+    res = await insertProfile(handle);
+  }
+  check(res);
+
+  // Starter data. If any of it fails, the account still works without it.
+  try {
+    const now = Date.now();
+    check(
+      await supabase.from("shelf_books").insert(
+        seedShelf.map((b, i) => ({
+          user_id: me,
+          book_key: b.key,
+          title: b.title,
+          author: b.author,
+          first_publish_year: b.year,
+          status: b.status,
+          added_at: new Date(now + i).toISOString(), // keep the starter order
+        })),
+      ),
+    );
+    const demoRequests = seedRequests();
+    check(
+      await supabase.from("buddy_requests").insert(
+        DEMO_SENDERS.map(({ id, requestIndex }) => {
+          const r = demoRequests[requestIndex];
+          return {
+            from_user: id,
+            to_user: me,
+            book_key: r.bookKey,
+            book_title: r.bookTitle,
+            proposed_at: r.proposedAt,
+            meet_preference: r.meetPreference,
+            location: r.location,
+          };
+        }),
+      ),
+    );
+  } catch {
+    // e.g. the demo readers were deleted from the database; skip the starter data.
+  }
 }

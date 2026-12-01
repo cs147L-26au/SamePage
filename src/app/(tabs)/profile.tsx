@@ -10,15 +10,15 @@
  */
 import { Feather } from "@expo/vector-icons";
 import Slider from "@react-native-community/slider";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Avatar } from "../../components/Avatar";
 import { Button } from "../../components/Button";
-import { Chip } from "../../components/Controls";
 import { Screen } from "../../components/Screen";
 import { Header } from "../../components/Text";
 import { useAppData } from "../../data/AppDataContext";
-import { MEET_LABELS, type MeetPreference, type Profile } from "../../data/types";
+import { useAuth } from "../../data/AuthContext";
+import type { Profile } from "../../data/types";
 import { announce } from "../../lib/a11y";
 import { choosePhoto, discardAvatar, takePhoto, type PickResult } from "../../lib/avatar";
 import { a11y, colors, fonts, radius, spacing, type } from "../../theme";
@@ -27,14 +27,20 @@ const PLACE_OPTIONS = ["Cafes", "Libraries", "Parks", "Bookstores", "Campus"];
 
 export default function ProfileScreen() {
   const { profile, shelf, saveProfile } = useAppData();
+  const { email, logOut } = useAuth();
   const [draft, setDraft] = useState<Profile>(profile);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [addingPlace, setAddingPlace] = useState(false);
 
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(profile), [draft, profile]);
+  // When the saved profile changes somewhere else (e.g. Where edited on a buddy
+  // request), show the new value, unless you have unsaved edits of your own here.
+  const lastSynced = useRef(profile);
   useEffect(() => {
-    if (!dirty) setDraft(profile);
+    const untouched = JSON.stringify(draft) === JSON.stringify(lastSynced.current);
+    lastSynced.current = profile;
+    if (untouched) setDraft(profile);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile]);
 
@@ -94,7 +100,6 @@ export default function ProfileScreen() {
   };
 
   const reading = shelf.filter((b) => b.status === "reading");
-  const inPerson = draft.meetPreference !== "virtual";
   const remainingPlaces = PLACE_OPTIONS.filter((p) => !draft.places.includes(p));
 
   return (
@@ -126,23 +131,17 @@ export default function ProfileScreen() {
         </Text>
       </View>
 
-      <Text style={styles.label}>How I would like to meet:</Text>
-      <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="How I would like to meet">
-        {(Object.keys(MEET_LABELS) as MeetPreference[]).map((m) => (
-          <Chip key={m} label={MEET_LABELS[m]} selected={draft.meetPreference === m} onPress={() => edit({ meetPreference: m })} style={styles.chip} />
-        ))}
-      </View>
-
-      {inPerson ? (
-        <>
+      {/* Peer feedback: "How I would like to meet" was removed from Profile; readers
+          pick In Person / Virtual / Either on each buddy request instead. */}
           <Text style={[styles.label, { marginTop: spacing.xl }]}>Where:</Text>
           <TextInput
             value={draft.neighborhood}
             onChangeText={(neighborhood) => edit({ neighborhood })}
-            placeholder="Neighborhood"
-            placeholderTextColor="rgba(255,255,255,0.7)"
+            placeholder="Type a neighborhood or city"
+            placeholderTextColor={colors.onPill}
             style={styles.whereInput}
-            accessibilityLabel="Neighborhood where you'd like to meet"
+            accessibilityLabel="Where you'd like to meet: neighborhood or city"
+            accessibilityHint="Also fills in the location on your buddy requests"
             returnKeyType="done"
           />
 
@@ -228,8 +227,6 @@ export default function ProfileScreen() {
               ))}
             </View>
           ) : null}
-        </>
-      ) : null}
 
       <View style={styles.footer}>
         {dirty ? (
@@ -240,6 +237,25 @@ export default function ProfileScreen() {
           </Text>
         ) : null}
       </View>
+
+      {/* Signed-in account (only when the app is connected to Supabase). */}
+      {email ? (
+        <View style={styles.account}>
+          <Text style={styles.accountText}>Signed in as {email}</Text>
+          <Button
+            label="Log Out"
+            variant="outline"
+            icon="log-out"
+            onPress={() =>
+              Alert.alert("Log out of SamePage?", "You can log back in with your email and password.", [
+                { text: "Cancel", style: "cancel" },
+                { text: "Log Out", style: "destructive", onPress: () => void logOut() },
+              ])
+            }
+            style={{ alignSelf: "center" }}
+          />
+        </View>
+      ) : null}
     </Screen>
   );
 }
@@ -265,11 +281,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   readingText: { fontFamily: fonts.medium, fontSize: 14, color: colors.black, textAlign: "center" },
-  chips: { flexDirection: "row", gap: spacing.sm },
-  chip: { flex: 1, minWidth: 0 },
+  // Gray, like a text field, so it's clear you can type in it (peer feedback).
   whereInput: {
-    backgroundColor: colors.darkGreen,
-    color: colors.white,
+    backgroundColor: colors.pill,
+    color: colors.black,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.sm,
     minHeight: a11y.tapTarget,
@@ -332,5 +347,14 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   footer: { marginTop: spacing.xxl, alignItems: "center", minHeight: a11y.tapTarget },
+  account: {
+    marginTop: spacing.xxl,
+    paddingTop: spacing.xl,
+    borderTopWidth: 1,
+    borderTopColor: colors.hairline,
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  accountText: { ...type.bodySmall, color: colors.grey },
   saved: { ...type.body, color: colors.green },
 });
