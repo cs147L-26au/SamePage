@@ -60,3 +60,56 @@ export async function lookupBook(title: string, author: string): Promise<Partial
 export function coverUrl(coverId: number | null, size: "S" | "M" | "L" = "M"): string | null {
   return coverId ? `https://covers.openlibrary.org/b/id/${coverId}-${size}.jpg` : null;
 }
+
+/* ------------------------------------------------------------------ */
+/* Book summaries (for the book sheet on Your Shelf)                    */
+/* ------------------------------------------------------------------ */
+
+const summaryCache = new Map<string, string | null>();
+
+/** Open Library descriptions often end with source links and markdown; keep just the prose. */
+function cleanDescription(text: string): string {
+  return text
+    .split(/\n-{3,}/)[0] // drop "----------" sections (usually "Also contained in" lists)
+    .replace(/\s*\(\[[^\]]*\]\[\d+\]\)/g, "") // " ([source][1])"
+    .replace(/\[([^\]]+)\]\[\d+\]/g, "$1") // "[text][1]" -> "text"
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1") // "[text](url)" -> "text"
+    .replace(/^\s*\[\d+\]:.*$/gm, "") // "[1]: https://..."
+    .replace(/\r/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/**
+ * The book's summary from Open Library, or null if it doesn't have one.
+ * Books added from search have a work key ("/works/OL...W"); demo books
+ * don't, so those are looked up by title and author first.
+ */
+export async function fetchSummary(
+  book: Pick<Book, "key" | "title" | "author">,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  if (summaryCache.has(book.key)) return summaryCache.get(book.key) ?? null;
+
+  let workKey = book.key.startsWith("/works/") ? book.key : null;
+  if (!workKey) {
+    const url = `${BASE}/search.json?title=${encodeURIComponent(book.title)}&author=${encodeURIComponent(
+      book.author,
+    )}&fields=key&limit=1`;
+    const res = await fetch(url, { headers: HEADERS, signal });
+    if (!res.ok) throw new OpenLibraryError(`Lookup failed (${res.status})`);
+    const json = (await res.json()) as { docs?: { key: string }[] };
+    workKey = json.docs?.[0]?.key ?? null;
+  }
+
+  let summary: string | null = null;
+  if (workKey) {
+    const res = await fetch(`${BASE}${workKey}.json`, { headers: HEADERS, signal });
+    if (!res.ok) throw new OpenLibraryError(`Summary failed (${res.status})`);
+    const work = (await res.json()) as { description?: string | { value?: string } };
+    const raw = typeof work.description === "string" ? work.description : work.description?.value;
+    summary = raw ? cleanDescription(raw) || null : null;
+  }
+  summaryCache.set(book.key, summary);
+  return summary;
+}

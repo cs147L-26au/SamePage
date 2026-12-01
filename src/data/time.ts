@@ -147,3 +147,16 @@ export function formatProposedAt(iso: string | null): string {
   const time = m === 0 ? `${h12} ${h < 12 ? "AM" : "PM"}` : `${h12}:${m.toString().padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
   return `${time} on ${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`;
 }
+
+/** "4 PM Thu 12/3" for compact request cards. */
+export function formatMeetupShort(iso: string | null): string {
+  if (!iso) return "Time to be decided";
+  const d = new Date(iso);
+  const h = d.getHours();
+  const m = d.getMinutes();
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  const ampm = h < 12 ? "AM" : "PM";
+  const time = m === 0 ? `${h12} ${ampm}` : `${h12}:${m.toString().padStart(2, "0")} ${ampm}`;
+  const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()];
+  return `${time} ${day} ${d.getMonth() + 1}/${d.getDate()}`;
+}

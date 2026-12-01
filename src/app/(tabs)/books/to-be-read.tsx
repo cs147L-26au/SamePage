@@ -10,6 +10,7 @@ import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { Alert, StyleSheet, Text, View } from "react-native";
+import { BookSheet } from "../../../components/BookSheet";
 import { BookGrid } from "../../../components/Books";
 import { Button } from "../../../components/Button";
 import { TopBar } from "../../../components/Controls";
@@ -33,6 +34,9 @@ export default function ToBeReadScreen() {
   const { shelf, buddyCounts, removeBook } = useAppData();
   const [sort, setSort] = useState<Sort | null>(null);
   const [removing, setRemoving] = useState(false);
+  // The book whose details sheet is open (null = closed).
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const selected = shelf.find((b) => b.key === openKey) ?? null;
 
   const books = useMemo(() => {
     const list = shelf.filter((b) => b.status === "tbr");
@@ -86,8 +90,8 @@ export default function ToBeReadScreen() {
         <BookGrid
           books={books}
           style={styles.grid}
-          onPressBook={removing ? confirmRemove : undefined}
-          accessibilityHint={removing ? "Removes this book after you confirm" : undefined}
+          onPressBook={removing ? confirmRemove : (b) => setOpenKey(b.key)}
+          accessibilityHint={removing ? "Removes this book after you confirm" : "Shows the summary and options for this book"}
           renderBadge={
             removing
               ? () => (
@@ -101,6 +105,7 @@ export default function ToBeReadScreen() {
       ) : (
         <Text style={styles.empty}>Your To Be Read shelf is empty. Tap Add to find a book.</Text>
       )}
+      <BookSheet book={selected} onClose={() => setOpenKey(null)} />
     </Screen>
   );
 }

@@ -10,7 +10,7 @@ import { Card, IconButton } from "../../../components/Controls";
 import { Screen } from "../../../components/Screen";
 import { Header, SubHeading } from "../../../components/Text";
 import { useAppData, usePendingIncoming, useUpcomingMatches } from "../../../data/AppDataContext";
-import { formatProposedAt } from "../../../data/time";
+import { formatMeetupShort, formatProposedAt } from "../../../data/time";
 import { MEET_LABELS, type BuddyRequest } from "../../../data/types";
 import { colors, fonts, radius, spacing, type } from "../../../theme";
 
@@ -20,7 +20,7 @@ function describeIncoming(r: BuddyRequest): string {
   return `${r.otherName ?? "A reader"} wants to read “${r.bookTitle}” @ ${formatProposedAt(r.proposedAt)} ${where}`.trim();
 }
 
-/** Accept / Decline halves of a request card. */
+/** Accept / Decline halves of a request card: colored text on white. */
 function ResponseButton({
   label,
   color,
@@ -41,9 +41,9 @@ function ResponseButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={hint}
-      style={({ pressed }) => [styles.action, { backgroundColor: color }, divider && styles.actionRight, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [styles.action, divider && styles.actionRight, pressed && { backgroundColor: colors.hairline }]}
     >
-      <Text style={styles.actionText}>{label}</Text>
+      <Text style={[styles.actionText, { color }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -94,31 +94,32 @@ export default function BuddiesScreen() {
       <SubHeading style={styles.section}>Requests</SubHeading>
       <View accessibilityLiveRegion="polite">
       {incoming.length ? (
-        incoming.map((r, i) => (
-          <View key={r.id} style={styles.requestWrap}>
-            <View style={styles.request}>
-              <Text style={styles.requestText}>{describeIncoming(r)}</Text>
-              <View style={styles.requestActions}>
-                <ResponseButton
-                  label="Accept"
-                  color={colors.acceptBg}
-                  hint={`Accept ${r.otherName ?? "this reader"}'s request`}
-                  onPress={() => void respond(r.id, "accepted")}
-                />
-                <ResponseButton
-                  label="Decline"
-                  color={colors.declineBg}
-                  hint={`Decline ${r.otherName ?? "this reader"}'s request`}
-                  onPress={() => void respond(r.id, "declined")}
-                  divider
-                />
-              </View>
+        incoming.map((r) => (
+          // Peer feedback: white card, dark green book title, grey details.
+          // (The red count badge was removed; the Buddies tab still shows the count.)
+          <View key={r.id} style={styles.request}>
+            <View style={styles.requestBody} accessible accessibilityLabel={describeIncoming(r)}>
+              <Text style={styles.requestTitle}>“{r.bookTitle}”</Text>
+              <Text style={styles.requestFrom}>from {r.otherName ?? "a reader"}</Text>
+              <Text style={styles.requestDetails}>
+                {formatMeetupShort(r.proposedAt)} · {r.meetPreference === "virtual" ? "Video call" : r.location || MEET_LABELS[r.meetPreference]}
+              </Text>
             </View>
-            {i === 0 ? (
-              <View style={styles.badge} accessible accessibilityLabel={`${incoming.length} new request${incoming.length === 1 ? "" : "s"}`}>
-                <Text style={styles.badgeText}>{incoming.length}</Text>
-              </View>
-            ) : null}
+            <View style={styles.requestActions}>
+              <ResponseButton
+                label="Accept"
+                color={colors.darkGreen}
+                hint={`Accept ${r.otherName ?? "this reader"}'s request`}
+                onPress={() => void respond(r.id, "accepted")}
+              />
+              <ResponseButton
+                label="Decline"
+                color={colors.grey}
+                hint={`Decline ${r.otherName ?? "this reader"}'s request`}
+                onPress={() => void respond(r.id, "declined")}
+                divider
+              />
+            </View>
           </View>
         ))
       ) : (
@@ -155,27 +156,22 @@ const styles = StyleSheet.create({
   cardTitle: { fontFamily: fonts.semibold, fontSize: 16, color: colors.black },
   cardBody: { ...type.bodySmall, color: colors.grey, marginTop: 2 },
   section: { marginTop: spacing.xl, marginBottom: spacing.sm },
-  requestWrap: { marginBottom: spacing.lg },
-  request: { borderWidth: 1, borderColor: colors.black, borderRadius: radius.md, overflow: "hidden" },
-  requestText: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22, color: colors.black, padding: spacing.md },
-  requestActions: { flexDirection: "row", borderTopWidth: 1, borderTopColor: colors.black },
-  action: { flex: 1, minHeight: 44, paddingVertical: 8, alignItems: "center", justifyContent: "center" },
-  actionText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.black },
-  actionRight: { borderLeftWidth: 1, borderLeftColor: colors.black },
-  badge: {
-    position: "absolute",
-    top: -9,
-    left: -9,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: colors.red,
-    borderWidth: 1.5,
-    borderColor: colors.black,
-    alignItems: "center",
-    justifyContent: "center",
+  request: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.white,
+    overflow: "hidden",
+    marginBottom: spacing.lg,
   },
-  badgeText: { color: colors.white, fontFamily: fonts.semibold, fontSize: 12 },
+  requestBody: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.md, gap: 2 },
+  requestTitle: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 24, color: colors.darkGreen },
+  requestFrom: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: colors.black },
+  requestDetails: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 20, color: colors.grey },
+  requestActions: { flexDirection: "row", borderTopWidth: 1, borderTopColor: colors.hairline },
+  action: { flex: 1, minHeight: 44, paddingVertical: 8, alignItems: "center", justifyContent: "center" },
+  actionText: { fontFamily: fonts.semibold, fontSize: 16 },
+  actionRight: { borderLeftWidth: 1, borderLeftColor: colors.hairline },
   empty: { ...type.body, color: colors.grey },
   outgoing: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.sm },
   cta: { alignSelf: "center", marginTop: spacing.xxl },

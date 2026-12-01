@@ -24,7 +24,9 @@ import { colors, fonts, radius, spacing, type } from "../../../theme";
 export default function RequestScreen() {
   const router = useRouter();
   const { shelf, availability, profile, sendRequest } = useAppData();
-  const books = [...shelf.filter((b) => b.status === "reading"), ...shelf.filter((b) => b.status === "tbr")];
+  const reading = shelf.filter((b) => b.status === "reading");
+  const toBeRead = shelf.filter((b) => b.status === "tbr");
+  const books = [...reading, ...toBeRead];
   const [bookKey, setBookKey] = useState<string | null>(null);
   const [meet, setMeet] = useState<MeetPreference>(profile.meetPreference);
   const [location, setLocation] = useState(profile.neighborhood);
@@ -77,26 +79,56 @@ export default function RequestScreen() {
 
       {/* Choose a Book */}
       <DisplayHeading style={styles.section}>Choose a Book</DisplayHeading>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.bookRow}>
-        {books.map((b) => (
-          <BookTile
-            key={b.key}
-            book={b}
-            width={tileWidth}
-            selected={bookKey === b.key}
-            onPress={() => setBookKey(bookKey === b.key ? null : b.key)}
-            accessibilityHint="Choose this book for your request"
-          />
-        ))}
-        <View style={[styles.addBook, { height: tileWidth * 1.5 }]}>
-          <IconButton
-            icon="plus-circle"
-            label="Add another book"
-            hint="Search for a book to add to your shelf"
-            onPress={() => router.push("/buddies/search")}
-          />
+      {/* Peer feedback: testers only noticed the first few books, so the shelf is
+          split into two labeled rows. Each row scrolls sideways and runs to the
+          screen edge, so a cut-off cover shows there's more to see. */}
+      {[
+        { label: "Currently Reading", items: reading },
+        { label: "To Be Read", items: toBeRead },
+      ].map((row) => (
+        <View key={row.label} style={styles.shelfRow}>
+          <Text style={styles.rowLabel} accessibilityRole="header">
+            {row.label}
+            <Text style={styles.rowCount}>{`  ${row.items.length} book${row.items.length === 1 ? "" : "s"}`}</Text>
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.bleed}
+            contentContainerStyle={styles.bookRow}
+          >
+            {row.items.length === 0 ? (
+              <Text style={styles.rowEmpty}>No books here yet.</Text>
+            ) : (
+              row.items.map((b) => (
+                <BookTile
+                  key={b.key}
+                  book={b}
+                  width={tileWidth}
+                  selected={bookKey === b.key}
+                  onPress={() => setBookKey(bookKey === b.key ? null : b.key)}
+                  accessibilityHint="Choose this book for your request"
+                />
+              ))
+            )}
+            {row.label === "To Be Read" ? (
+              <View style={[styles.addBook, { height: tileWidth * 1.5 }]}>
+                <IconButton
+                  icon="plus-circle"
+                  label="Add another book"
+                  hint="Search for a book to add to your shelf"
+                  onPress={() => router.push("/buddies/search")}
+                />
+              </View>
+            ) : null}
+          </ScrollView>
         </View>
-      </ScrollView>
+      ))}
+      {book ? (
+        <Text style={styles.chosen} accessibilityLiveRegion="polite">
+          Chosen: <Text style={styles.chosenTitle}>{book.title}</Text>
+        </Text>
+      ) : null}
 
       {/* Your Availability (summary) */}
       <View style={[styles.rowBetween, styles.section]}>
@@ -170,7 +202,15 @@ export default function RequestScreen() {
 const styles = StyleSheet.create({
   content: { paddingTop: 0 },
   section: { marginTop: spacing.xl, marginBottom: spacing.md },
-  bookRow: { gap: spacing.md, alignItems: "flex-start", paddingTop: 4, paddingRight: 4 },
+  shelfRow: { marginBottom: spacing.md },
+  rowLabel: { fontFamily: fonts.semibold, fontSize: 16, color: colors.black, marginBottom: spacing.sm },
+  rowCount: { fontFamily: fonts.regular, fontSize: 14, color: colors.grey },
+  // Cancel the screen's side margin so the row scrolls edge to edge.
+  bleed: { marginHorizontal: -spacing.screen },
+  bookRow: { gap: spacing.md, alignItems: "flex-start", paddingTop: 4, paddingHorizontal: spacing.screen },
+  rowEmpty: { ...type.bodySmall, color: colors.grey, paddingVertical: spacing.sm },
+  chosen: { ...type.bodySmall, color: colors.grey, marginTop: spacing.xs },
+  chosenTitle: { fontFamily: fonts.semibold, color: colors.darkGreen },
   addBook: { justifyContent: "center", paddingHorizontal: spacing.sm },
   rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   summary: {

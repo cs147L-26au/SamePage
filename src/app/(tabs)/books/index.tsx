@@ -2,10 +2,12 @@
  * Your Shelf (Figma "Books Page").
  *
  * Feedback applied: titles under every cover (Severity 4).
- * Tap a book to move it between Currently Reading and To Be Read.
+ * Tap a book to see its summary and move or remove it (peer feedback).
  */
 import { useRouter } from "expo-router";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { BookSheet } from "../../../components/BookSheet";
 import { BookGrid, BookTile, useTileWidth } from "../../../components/Books";
 import { Button } from "../../../components/Button";
 import { Screen } from "../../../components/Screen";
@@ -16,22 +18,15 @@ import { colors, spacing, type } from "../../../theme";
 
 export default function YourShelfScreen() {
   const router = useRouter();
-  const { shelf, moveBook, removeBook } = useAppData();
+  const { shelf } = useAppData();
   const reading = shelf.filter((b) => b.status === "reading");
   const tbr = shelf.filter((b) => b.status === "tbr");
   const tileWidth = useTileWidth(4);
 
-  const openBook = (b: ShelfBook) => {
-    const isReading = b.status === "reading";
-    Alert.alert(b.title, b.author, [
-      {
-        text: isReading ? "Move to To Be Read" : "Start Reading",
-        onPress: () => void moveBook(b.key, isReading ? "tbr" : "reading"),
-      },
-      { text: "Remove from Shelf", style: "destructive", onPress: () => void removeBook(b.key) },
-      { text: "Cancel", style: "cancel" },
-    ]);
-  };
+  // The book whose details sheet is open (null = closed).
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const openBook = (b: ShelfBook) => setOpenKey(b.key);
+  const selected = shelf.find((b) => b.key === openKey) ?? null;
 
   return (
     <Screen contentStyle={styles.content}>
@@ -41,7 +36,7 @@ export default function YourShelfScreen() {
       {reading.length ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.readingRow}>
           {reading.map((b) => (
-            <BookTile key={b.key} book={b} width={tileWidth} onPress={() => openBook(b)} accessibilityHint="Shows options for this book" />
+            <BookTile key={b.key} book={b} width={tileWidth} onPress={() => openBook(b)} accessibilityHint="Shows the summary and options for this book" />
           ))}
         </ScrollView>
       ) : (
@@ -50,7 +45,7 @@ export default function YourShelfScreen() {
 
       <SubHeading style={styles.section}>To Be Read</SubHeading>
       {tbr.length ? (
-        <BookGrid books={tbr.slice(0, 8)} onPressBook={(b) => openBook(b as ShelfBook)} accessibilityHint="Shows options for this book" style={styles.grid} />
+        <BookGrid books={tbr.slice(0, 8)} onPressBook={(b) => openBook(b as ShelfBook)} accessibilityHint="Shows the summary and options for this book" style={styles.grid} />
       ) : (
         <Text style={styles.empty}>Nothing here yet. Tap Add to find a book.</Text>
       )}
@@ -64,6 +59,8 @@ export default function YourShelfScreen() {
         />
         <Button label="Add" size="lg" onPress={() => router.push("/books/search")} accessibilityHint="Search for a book to add" />
       </View>
+
+      <BookSheet book={selected} onClose={() => setOpenKey(null)} />
     </Screen>
   );
 }
