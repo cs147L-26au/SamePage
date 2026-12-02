@@ -65,7 +65,7 @@ export default function RequestScreen() {
       availabilitySummary: availabilitySummaryText(availability),
     });
     setSending(false);
-    if (created) router.replace("/buddies/sent");
+    if (created) router.replace({ pathname: "/buddies/sent", params: { id: created.id } });
   };
 
   return (

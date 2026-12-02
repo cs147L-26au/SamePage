@@ -19,11 +19,18 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Button } from "../../../components/Button";
 import { BackButton, InfoNote } from "../../../components/Controls";
 import { Screen } from "../../../components/Screen";
+import { Header } from "../../../components/Text";
 import { TimeZonePicker } from "../../../components/TimeZonePicker";
 import { WeekStrip } from "../../../components/WeekStrip";
 import { useAppData } from "../../../data/AppDataContext";
 import { blankAvailability } from "../../../data/repository";
-import { DAYS, formatClock, slotA11yLabel, todayIndex, totalFreeMinutes } from "../../../data/time";
+import {
+  DAYS,
+  formatClock,
+  slotA11yLabel,
+  todayIndex,
+  totalFreeMinutes,
+} from "../../../data/time";
 import type { Availability, DayIndex } from "../../../data/types";
 import { announce } from "../../../lib/a11y";
 import { a11y, colors, fonts, radius, spacing, type } from "../../../theme";
@@ -47,7 +54,10 @@ export default function AvailabilityScreen() {
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
 
-  const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved]);
+  const dirty = useMemo(
+    () => JSON.stringify(draft) !== JSON.stringify(saved),
+    [draft, saved],
+  );
 
   // If data reloads while nothing is being edited, show the fresh copy.
   useEffect(() => {
@@ -63,7 +73,10 @@ export default function AvailabilityScreen() {
     const isOn = covered.every((s) => daySlots.has(s));
     const next = new Set(daySlots);
     covered.forEach((s) => (isOn ? next.delete(s) : next.add(s)));
-    setDraft({ ...draft, slots: { ...draft.slots, [day]: [...next].sort((a, b) => a - b) } });
+    setDraft({
+      ...draft,
+      slots: { ...draft.slots, [day]: [...next].sort((a, b) => a - b) },
+    });
     setJustSaved(false);
     void Haptics.selectionAsync().catch(() => {});
   };
@@ -74,7 +87,9 @@ export default function AvailabilityScreen() {
     setSaving(false);
     if (!ok) return;
     setJustSaved(true);
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    void Haptics.notificationAsync(
+      Haptics.NotificationFeedbackType.Success,
+    ).catch(() => {});
     if (fromRequest) {
       // Back to the request form, which now shows the updated summary.
       announce("Availability saved");
@@ -98,12 +113,11 @@ export default function AvailabilityScreen() {
         ) : undefined
       }
     >
-      <Text style={styles.title} accessibilityRole="header">
-        Select Your Free Time This Week to Read
-      </Text>
+      <Header style={styles.header}>Your Availability</Header>
 
       <InfoNote style={styles.note}>
-        Your availability resets every Monday. Update it each week so reading buddies can find times that work for you.
+        Your availability resets every Monday. Update it each week so reading
+        buddies can find times that work for you.
       </InfoNote>
 
       <TimeZonePicker
@@ -117,15 +131,22 @@ export default function AvailabilityScreen() {
       <View style={styles.week}>
         <WeekStrip slots={draft.slots} selectedDay={day} onSelectDay={setDay} />
         <Text style={styles.total} accessibilityLiveRegion="polite">
-          {hours > 0 ? `${hours} hour${hours === 1 ? "" : "s"} free this week` : "No free time selected yet"}
+          {hours > 0
+            ? `${hours} hour${hours === 1 ? "" : "s"} free this week`
+            : "No free time selected yet"}
         </Text>
       </View>
 
       <View style={styles.blockHeader}>
         <Text style={styles.blockTitle} accessibilityRole="header">
-          {DAYS[day].long}: select {draft.blockMinutes === 60 ? "1 hour" : "30 minute"} blocks
+          {DAYS[day].long}: select{" "}
+          {draft.blockMinutes === 60 ? "1 hour" : "30 minute"} blocks
         </Text>
-        <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel="Block length">
+        <View
+          style={styles.segment}
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Block length"
+        >
           {([30, 60] as const).map((m) => {
             const selected = draft.blockMinutes === m;
             return (
@@ -133,16 +154,34 @@ export default function AvailabilityScreen() {
                 key={m}
                 onPress={() => {
                   setDraft({ ...draft, blockMinutes: m });
-                  announce(m === 30 ? "Using 30 minute blocks" : "Using 1 hour blocks");
+                  announce(
+                    m === 30 ? "Using 30 minute blocks" : "Using 1 hour blocks",
+                  );
                 }}
                 accessible
                 accessibilityRole="radio"
                 accessibilityState={{ checked: selected, selected }}
-                accessibilityLabel={m === 30 ? "30 minute blocks" : "1 hour blocks"}
+                accessibilityLabel={
+                  m === 30 ? "30 minute blocks" : "1 hour blocks"
+                }
                 style={[styles.segmentItem, selected && styles.segmentOn]}
               >
-                {selected ? <Feather name="check" size={13} color={colors.white} importantForAccessibility="no" /> : null}
-                <Text style={[styles.segmentText, selected && { color: colors.white }]}>{m === 30 ? "30 min" : "1 hr"}</Text>
+                {selected ? (
+                  <Feather
+                    name="check"
+                    size={13}
+                    color={colors.white}
+                    importantForAccessibility="no"
+                  />
+                ) : null}
+                <Text
+                  style={[
+                    styles.segmentText,
+                    selected && { color: colors.white },
+                  ]}
+                >
+                  {m === 30 ? "30 min" : "1 hr"}
+                </Text>
               </Pressable>
             );
           })}
@@ -153,8 +192,13 @@ export default function AvailabilityScreen() {
         {COLUMNS.map((col) => (
           <View key={col.start} style={styles.column}>
             <Text style={styles.colLabel}>{col.label}</Text>
-            {Array.from({ length: 10 / step }, (_, i) => col.start + i * step).map((slot) => {
-              const on = Array.from({ length: step }, (_, k) => slot + k).every((s) => daySlots.has(s));
+            {Array.from(
+              { length: 10 / step },
+              (_, i) => col.start + i * step,
+            ).map((slot) => {
+              const on = Array.from({ length: step }, (_, k) => slot + k).every(
+                (s) => daySlots.has(s),
+              );
               return (
                 <Pressable
                   key={slot}
@@ -162,12 +206,29 @@ export default function AvailabilityScreen() {
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: on }}
                   accessibilityLabel={`${DAYS[day].long} ${slotA11yLabel(slot, draft.blockMinutes)}`}
-                  accessibilityHint={on ? "Marks you as busy at this time" : "Marks you as free at this time"}
+                  accessibilityHint={
+                    on
+                      ? "Marks you as busy at this time"
+                      : "Marks you as free at this time"
+                  }
                   accessible
-                  style={({ pressed }) => [styles.block, on && styles.blockOn, pressed && { opacity: 0.8 }]}
+                  style={({ pressed }) => [
+                    styles.block,
+                    on && styles.blockOn,
+                    pressed && { opacity: 0.8 },
+                  ]}
                 >
-                  {on ? <Feather name="check" size={14} color={colors.white} importantForAccessibility="no" /> : null}
-                  <Text style={[styles.blockText, on && { color: colors.white }]}>
+                  {on ? (
+                    <Feather
+                      name="check"
+                      size={14}
+                      color={colors.white}
+                      importantForAccessibility="no"
+                    />
+                  ) : null}
+                  <Text
+                    style={[styles.blockText, on && { color: colors.white }]}
+                  >
                     {formatClock((7 + slot / 2) * 60)}
                   </Text>
                 </Pressable>
@@ -183,13 +244,23 @@ export default function AvailabilityScreen() {
           icon={justSaved && !dirty ? "check" : undefined}
           size="lg"
           onPress={() => void confirm()}
-          accessibilityHint={fromRequest ? "Saves your free time and returns to your request" : undefined}
+          accessibilityHint={
+            fromRequest
+              ? "Saves your free time and returns to your request"
+              : undefined
+          }
           loading={saving}
-          disabled={!dirty && !(availability === null && totalFreeMinutes(draft) > 0)}
+          disabled={
+            !dirty && !(availability === null && totalFreeMinutes(draft) > 0)
+          }
           style={{ alignSelf: "center", minWidth: 140 }}
         />
         {justSaved && !dirty ? (
-          <Text style={styles.savedText} accessibilityLiveRegion="polite" accessibilityRole="alert">
+          <Text
+            style={styles.savedText}
+            accessibilityLiveRegion="polite"
+            accessibilityRole="alert"
+          >
             Your availability for this week is saved.
           </Text>
         ) : null}
@@ -213,8 +284,13 @@ export default function AvailabilityScreen() {
 
 const styles = StyleSheet.create({
   topBar: { paddingHorizontal: spacing.screen, paddingTop: spacing.md },
+  header: { marginBottom: spacing.sm },
   content: { paddingTop: spacing.xl, gap: spacing.lg },
-  title: { ...type.subHeading, textAlign: "center", paddingHorizontal: spacing.xl },
+  title: {
+    ...type.subHeading,
+    textAlign: "center",
+    paddingHorizontal: spacing.xl,
+  },
   note: { marginTop: 0 },
   week: { gap: spacing.sm },
   total: { ...type.caption, textAlign: "right" },
@@ -238,10 +314,20 @@ const styles = StyleSheet.create({
     minHeight: a11y.tapTarget,
   },
   segmentOn: { backgroundColor: colors.darkGreen },
-  segmentText: { fontFamily: fonts.medium, fontSize: 14, color: colors.darkGreen },
+  segmentText: {
+    fontFamily: fonts.medium,
+    fontSize: 14,
+    color: colors.darkGreen,
+  },
   columns: { flexDirection: "row", gap: spacing.lg },
   column: { flex: 1, gap: 8 },
-  colLabel: { fontFamily: fonts.bold, fontSize: 16, color: colors.black, height: 22, textAlign: "center" },
+  colLabel: {
+    fontFamily: fonts.bold,
+    fontSize: 16,
+    color: colors.black,
+    height: 22,
+    textAlign: "center",
+  },
   block: {
     flexDirection: "row",
     gap: 3,

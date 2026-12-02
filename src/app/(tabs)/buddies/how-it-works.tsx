@@ -14,23 +14,23 @@ import { colors, fonts, spacing, type } from "../../../theme";
 const FAQ = [
   {
     q: "How does matching work?",
-    a: "When you request a buddy, we look for readers who have the same book on their shelf, whose free time overlaps with yours this week, and who want to meet the same way you do (in person, virtual or either).",
+    a: "When you request a buddy, we look for a reader who has the same book on their shelf, is free at the same time as you on this week's Calendar, and is within your meeting distance from Profile (virtual meetups skip the distance check). If several readers fit, the earliest time wins.",
   },
   {
     q: "What happens after I send a request?",
-    a: "Your request appears under Your Requests while we look for a match. When a reader accepts, the meetup shows up under Reading Buddies on this tab and on Home.",
+    a: "If someone fits, you'll see who and when, and you both choose Accept or Decline. Once you've both accepted, the meetup shows up under Reading Buddies on this tab and on Home. If no one fits yet, your request waits under Your Requests and we keep looking.",
   },
   {
-    q: "How do I answer someone else's request?",
-    a: "Requests from other readers show up under Requests. Tap Accept to add the meetup to your Reading Buddies, or Decline to remove it.",
+    q: "How do I answer a match?",
+    a: "Matches waiting for your answer show up under Requests. Tap Accept, or Decline to pass. If you decline, we look for a different reader for that request.",
   },
   {
     q: "Where do we meet?",
-    a: "For in-person meetups you'll meet at the place in the request, like a cafe or library near you. For virtual meetups you'll get a video call link once both of you accept.",
+    a: "Once you've both accepted, you can chat in the app to plan the details. The chat closes 2 hours after the meetup starts.",
   },
   {
     q: "Why do I update my availability every week?",
-    a: "Schedules change week to week, so your free time resets every Monday. Set it on the Calendar tab so buddies only see times that still work for you.",
+    a: "Schedules change week to week, so your free time resets every Monday. Matching only uses this week's Calendar, so set it on the Calendar tab to be matched.",
   },
 ];
 

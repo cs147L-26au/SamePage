@@ -2,25 +2,41 @@
  * Reading Buddies hub (Figma "Requests").
  *
  * Feedback applied: info button that opens "How SamePage Works" (Severity 4).
+ *
+ * Both readers accept a match before it becomes a meetup:
+ * - Requests: matches waiting for YOUR answer (Accept / Decline)
+ * - Your Requests: still looking for a buddy, or waiting for the other reader to accept
+ * - Reading Buddies: meetups you've both accepted
  */
 import { Feather } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { BuddySheet } from "../../../components/BuddySheet";
 import { Button } from "../../../components/Button";
 import { Card, IconButton } from "../../../components/Controls";
 import { Screen } from "../../../components/Screen";
 import { Header, SubHeading } from "../../../components/Text";
-import { useAppData, usePendingIncoming, useUpcomingMatches } from "../../../data/AppDataContext";
+import { useAppData, usePendingIncoming, useUpcomingMatches, useWaitingRequests } from "../../../data/AppDataContext";
 import { formatMeetupShort, formatProposedAt } from "../../../data/time";
 import { MEET_LABELS, type BuddyRequest } from "../../../data/types";
 import { colors, fonts, radius, spacing, type } from "../../../theme";
 
-/** "Maria wants to read “Fruit Fly” @ 4 PM on 10/28/2026 near Coupa Cafe, Stanford, CA" */
+/**
+ * "Maria wants to read “Fruit Fly” @ 4 PM on 10/28/2026 near Coupa Cafe, Stanford, CA", or for a
+ * match found for your own request: "Match for your request: read “Fruit Fly” with Maria @ ..."
+ */
 function describeIncoming(r: BuddyRequest): string {
   const where = r.meetPreference === "virtual" ? "over video call" : r.location ? `near ${r.location}` : "";
-  return `${r.otherName ?? "A reader"} wants to read “${r.bookTitle}” @ ${formatProposedAt(r.proposedAt)} ${where}`.trim();
+  const when = formatProposedAt(r.proposedAt);
+  return r.direction === "outgoing"
+    ? `Match for your request: read “${r.bookTitle}” with ${r.otherName ?? "a reader"} @ ${when} ${where}`.trim()
+    : `${r.otherName ?? "A reader"} wants to read “${r.bookTitle}” @ ${when} ${where}`.trim();
+}
+
+/** Status line for a request that's waiting on someone else. */
+function waitingFor(r: BuddyRequest): string {
+  return r.otherId ? `Waiting for ${r.otherName ?? "your buddy"} to accept` : "Looking for a buddy";
 }
 
 /** Accept / Decline halves of a request card: colored text on white. */
@@ -53,10 +69,16 @@ function ResponseButton({
 
 export default function BuddiesScreen() {
   const router = useRouter();
-  const { requests, respond } = useAppData();
+  const { requests, respond, refreshRequests } = useAppData();
   const incoming = usePendingIncoming();
   const matches = useUpcomingMatches();
-  const outgoing = requests.filter((r) => r.direction === "outgoing" && r.status === "pending");
+  const outgoing = useWaitingRequests();
+  // Check for new matches and answers each time this screen opens.
+  useFocusEffect(
+    useCallback(() => {
+      void refreshRequests();
+    }, [refreshRequests]),
+  );
   // Peer feedback: tap a match or request to see its details (and cancel it).
   const [openId, setOpenId] = useState<string | null>(null);
   const opened = requests.find((r) => r.id === openId) ?? null;
@@ -123,7 +145,9 @@ export default function BuddiesScreen() {
             >
               <View style={styles.flex}>
               <Text style={styles.requestTitle}>“{r.bookTitle}”</Text>
-              <Text style={styles.requestFrom}>from {r.otherName ?? "a reader"}</Text>
+              <Text style={styles.requestFrom}>
+                {r.direction === "outgoing" ? `Match found: ${r.otherName ?? "a reader"}` : `from ${r.otherName ?? "a reader"}`}
+              </Text>
               <Text style={styles.requestDetails}>
                 {formatMeetupShort(r.proposedAt)} · {r.meetPreference === "virtual" ? "Video call" : r.location || MEET_LABELS[r.meetPreference]}
               </Text>
@@ -134,13 +158,13 @@ export default function BuddiesScreen() {
               <ResponseButton
                 label="Accept"
                 color={colors.darkGreen}
-                hint={`Accept ${r.otherName ?? "this reader"}'s request`}
+                hint={r.direction === "outgoing" ? `Meet ${r.otherName ?? "this reader"}` : `Accept ${r.otherName ?? "this reader"}'s request`}
                 onPress={() => void respond(r.id, "accepted")}
               />
               <ResponseButton
                 label="Decline"
                 color={colors.grey}
-                hint={`Decline ${r.otherName ?? "this reader"}'s request`}
+                hint={r.direction === "outgoing" ? "Pass, and look for a different reader" : `Decline ${r.otherName ?? "this reader"}'s request`}
                 onPress={() => void respond(r.id, "declined")}
                 divider
               />
@@ -160,16 +184,18 @@ export default function BuddiesScreen() {
               key={r.id}
               onPress={() => setOpenId(r.id)}
               accessibilityRole="button"
-              accessibilityLabel={`Your request to read “${r.bookTitle}”, waiting for a buddy`}
+              accessibilityLabel={`“${r.bookTitle}”, ${waitingFor(r)}`}
               accessibilityHint="Shows details, with an option to cancel"
               style={({ pressed }) => [styles.outgoing, styles.tapRow, pressed && styles.pressed]}
             >
               <View style={styles.flex}>
                 <Text style={styles.cardTitle}>“{r.bookTitle}”</Text>
                 <Text style={styles.cardBody}>
-                  {MEET_LABELS[r.meetPreference]}
-                  {r.meetPreference !== "virtual" && r.location ? ` · ${r.location}` : ""} · Waiting for a buddy
+                  {r.otherId
+                    ? `${formatMeetupShort(r.proposedAt)} · ${r.meetPreference === "virtual" ? "Video call" : r.location || MEET_LABELS[r.meetPreference]}`
+                    : `${MEET_LABELS[r.meetPreference]}${r.meetPreference !== "virtual" && r.location ? ` · ${r.location}` : ""}`}
                 </Text>
+                <Text style={styles.waiting}>{waitingFor(r)}</Text>
               </View>
               <Feather name="chevron-right" size={20} color={colors.grey} importantForAccessibility="no" />
             </Pressable>
@@ -213,6 +239,7 @@ const styles = StyleSheet.create({
   actionText: { fontFamily: fonts.semibold, fontSize: 16 },
   actionRight: { borderLeftWidth: 1, borderLeftColor: colors.hairline },
   empty: { ...type.body, color: colors.grey },
+  waiting: { ...type.bodySmall, fontFamily: fonts.medium, color: colors.darkBrown, marginTop: 2 },
   outgoing: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.sm },
   cta: { alignSelf: "center", marginTop: spacing.xxl },
 });

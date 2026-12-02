@@ -10,6 +10,7 @@ export default function BuddiesLayout() {
       <Stack.Screen name="request" />
       <Stack.Screen name="search" />
       <Stack.Screen name="availability" />
+      <Stack.Screen name="chat/[id]" />
       <Stack.Screen name="sent" options={{ gestureEnabled: false }} />
       <Stack.Screen name="how-it-works" options={{ presentation: "modal" }} />
     </Stack>

@@ -38,7 +38,30 @@ Without a `.env`, the app skips sign-in and runs on built-in demo data (nothing 
    Email**, keep Email enabled and turn **Confirm email** off, so testers can log in right after
    signing up. (With it on, the app tells new users to tap the link in their email first.)
 5. Updating a database made from an older `schema.sql`? Run the files in `supabase/migrations/`
-   instead; they keep existing data.
+   instead, oldest date first; they keep existing data and are safe to run twice.
+
+## How matching works
+
+When someone sends a buddy request, the app looks for another reader who meets all three rules
+(`src/lib/matching.ts`):
+
+1. **Same book:** the book is on their shelf (To Be Read, Currently Reading or Finished).
+2. **Same free time:** both readers marked the same half-hour free on **this week's** Calendar,
+   at least one hour from now. (Readers who haven't filled in this week aren't matched; the demo
+   readers' saved week is reused so the demo keeps working.)
+3. **Same region:** they are within the requester's meeting distance from Profile, measured
+   between the two "Where" places. Virtual requests skip this rule.
+
+If several readers qualify, the earliest shared time wins, then the closest reader. The match is
+only a proposal: **both readers have to accept it** before it becomes a meetup. If either one
+declines, the app skips that reader and looks for the next one. If no one qualifies, the request
+waits; the app tries again each time it opens, or when the requester taps **Try Matching Again**.
+"Where" is turned into a map point with the free [Open-Meteo geocoding API](https://open-meteo.com/en/docs/geocoding-api)
+(cities and neighborhoods, not individual cafés).
+
+Once both have accepted, the two readers can chat in the app. The chat closes, and its messages are
+deleted, two hours after the meetup starts. The demo readers (Maria, Jordan, Priya) aren't real
+people, so the app accepts matches for them after a few seconds and sends a short automatic chat reply.
 
 ## What's where
 
@@ -48,10 +71,12 @@ src/app/                 Screens (Expo Router). (tabs)/ is the bottom navigation
   (tabs)/profile.tsx       Profile
   (tabs)/availability/     Calendar: weekly free time → saved confirmation
   (tabs)/books/            Your Shelf → To Be Read list, book search
-  (tabs)/buddies/          Request a Buddy hub → request form → sent; How SamePage Works
-src/components/          Shared UI (buttons, chips, book covers, week table, pickers)
-src/data/                App state (AppDataContext), database calls (repository), time helpers
-src/lib/                 Supabase client, Open Library API client, profile photo + accessibility helpers
+  (tabs)/buddies/          Request a Buddy hub → request form → sent → chat; How SamePage Works
+src/components/          Shared UI (buttons, chips, book covers, week table, pickers, sheets)
+src/data/                App state (AppDataContext), database calls (repository), time + chat helpers
+src/lib/                 Supabase client, Open Library API client, matching, place lookup,
+                         profile photo + accessibility helpers
+tests/                   Matching and chat-timing checks (npm run test:matching)
 src/theme/               Colors, fonts and spacing from our Figma design system
 supabase/schema.sql      Tables, policies and demo data
 supabase/migrations/     Changes for databases made from an earlier schema.sql
@@ -149,9 +174,11 @@ These commands compile native apps. They differ from `npm run ios` and
 `npm run android`, which open Expo Go. Rebuild your development app after adding
 native libraries or changing native configuration.
 
-## Replace the placeholder branding
+## Branding
 
-Change `expo.name` in `app.json`. Replace `assets/icon.png`,
+`assets/icon.png`, `assets/adaptive-icon.png` and `assets/splash-icon.png` hold the SamePage
+icon and splash image (cream `#F1E1CF` background, green "SP" monogram). To change them,
+edit `expo.name` in `app.json` if needed and replace `assets/icon.png`,
 `assets/adaptive-icon.png`, and `assets/splash-icon.png` with your own PNGs. The
 included images are all 1024 x 1024; the app icon is opaque and the adaptive/splash
 images have transparent backgrounds. Adjust the splash plugin's background color
@@ -164,6 +191,7 @@ changing these native assets.
 
 ```sh
 npm run typecheck
+npm run test:matching
 npx expo install --check
 npx expo-doctor@latest
 ```

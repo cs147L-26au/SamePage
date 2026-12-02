@@ -31,6 +31,8 @@ export const seedProfile: Profile = {
   avatarUri: null,
   meetPreference: "in_person",
   neighborhood: "Palo Alto",
+  lat: 37.4419,
+  lng: -122.143,
   radiusMiles: 10,
   places: ["Cafes"],
 };
@@ -71,6 +73,11 @@ export function seedRequests(): BuddyRequest[] {
       id: "seed-req-1",
       direction: "incoming",
       otherName: "Maria",
+      otherId: "00000000-0000-0000-0000-000000000002",
+      matchReason: null,
+      myAccepted: false,
+      theirAccepted: true, // the sender already wants to meet
+      skipped: [],
       otherHandle: "maria_reads",
       bookKey: "seed:fruit-fly",
       bookTitle: "Fruit Fly",
@@ -86,6 +93,11 @@ export function seedRequests(): BuddyRequest[] {
       id: "seed-req-2",
       direction: "incoming",
       otherName: "Jordan",
+      otherId: "00000000-0000-0000-0000-000000000003",
+      matchReason: null,
+      myAccepted: false,
+      theirAccepted: true, // the sender already wants to meet
+      skipped: [],
       otherHandle: "jordan_j",
       bookKey: "seed:midnight-library",
       bookTitle: "The Midnight Library",
@@ -101,6 +113,11 @@ export function seedRequests(): BuddyRequest[] {
       id: "seed-req-3",
       direction: "incoming",
       otherName: "Priya",
+      otherId: "00000000-0000-0000-0000-000000000004",
+      matchReason: null,
+      myAccepted: false,
+      theirAccepted: true, // the sender already wants to meet
+      skipped: [],
       otherHandle: "priya_p",
       bookKey: "seed:anxious-people",
       bookTitle: "Anxious People",
@@ -114,3 +131,87 @@ export function seedRequests(): BuddyRequest[] {
     },
   ];
 }
+
+/* ------------------------------------------------------------------ */
+/* Demo readers for matching (mirrors supabase/schema.sql)             */
+/* ------------------------------------------------------------------ */
+
+/** Half-hour slots from 7:00 AM (0) to 9:30 PM (29). */
+const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+const everyWeekday = (slots: number[]) => ({ 0: slots, 1: slots, 2: slots, 3: slots, 4: slots });
+
+export type DemoReader = {
+  id: string;
+  name: string;
+  handle: string;
+  neighborhood: string;
+  lat: number;
+  lng: number;
+  /** Their usual weekly free time: day (0 = Monday) -> slots. */
+  free: Record<number, number[]>;
+  books: { key: string; title: string }[];
+};
+
+/**
+ * Maria, Jordan and Priya: the readers the matching algorithm can pair you with
+ * in demo mode. They aren't real people, so the app accepts a match for them
+ * after a few seconds (see DEMO_ACCEPT_MS in AppDataContext).
+ */
+export const DEMO_READERS: DemoReader[] = [
+  {
+    id: "00000000-0000-0000-0000-000000000002",
+    name: "Maria",
+    handle: "maria_reads",
+    neighborhood: "Stanford",
+    lat: 37.4275,
+    lng: -122.1697,
+    free: { ...everyWeekday(range(20, 27)), 5: range(6, 17), 6: range(6, 17) }, // weekday evenings 5-9 PM, weekends 10 AM-4 PM
+    books: [
+      { key: "seed:fruit-fly", title: "Fruit Fly" },
+      { key: "seed:anxious-people", title: "Anxious People" },
+      { key: "seed:my-friends", title: "My Friends" },
+      { key: "seed:correspondent", title: "The Correspondent" },
+      { key: "seed:lost-hours", title: "The Book of Lost Hours" },
+      { key: "seed:heart-the-lover", title: "Heart the Lover" },
+      { key: "seed:tomorrow", title: "Tomorrow, and Tomorrow, and Tomorrow" },
+    ],
+  },
+  {
+    id: "00000000-0000-0000-0000-000000000003",
+    name: "Jordan",
+    handle: "jordan_j",
+    neighborhood: "Palo Alto",
+    lat: 37.4419,
+    lng: -122.143,
+    free: { ...everyWeekday(range(24, 29)), 5: [...range(14, 19), ...range(24, 27)], 6: range(14, 19) }, // evenings 7-10 PM, weekend afternoons
+    books: [
+      { key: "seed:midnight-library", title: "The Midnight Library" },
+      { key: "seed:anxious-people", title: "Anxious People" },
+      { key: "seed:cursed-child", title: "Harry Potter and the Cursed Child" },
+      { key: "seed:deacon-king-kong", title: "Deacon King Kong" },
+      { key: "seed:these-hills", title: "How Much of These Hills Is Gold" },
+      { key: "seed:into-the-blue", title: "Into the Blue" },
+      { key: "seed:fruit-fly", title: "Fruit Fly" },
+    ],
+  },
+  {
+    id: "00000000-0000-0000-0000-000000000004",
+    name: "Priya",
+    handle: "priya_p",
+    neighborhood: "Stanford",
+    lat: 37.4275,
+    lng: -122.1697,
+    free: { 0: range(4, 9), 1: range(16, 21), 2: range(4, 9), 3: range(16, 21), 4: range(4, 9), 5: range(4, 9) }, // mornings / late afternoons
+    books: [
+      { key: "seed:anxious-people", title: "Anxious People" },
+      { key: "seed:writers-lovers", title: "Writers & Lovers" },
+      { key: "seed:east-of-eden", title: "East of Eden" },
+      { key: "seed:midnight-library", title: "The Midnight Library" },
+      { key: "seed:lessons-chemistry", title: "Lessons in Chemistry" },
+      { key: "seed:correspondent", title: "The Correspondent" },
+      { key: "seed:my-friends", title: "My Friends" },
+    ],
+  },
+];
+
+export const DEMO_READER_IDS = new Set(DEMO_READERS.map((r) => r.id));

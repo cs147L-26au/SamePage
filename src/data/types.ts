@@ -39,6 +39,9 @@ export type Profile = {
   avatarUri: string | null;
   meetPreference: MeetPreference;
   neighborhood: string;
+  /** Map point of `neighborhood`, looked up when the profile is saved (null if unknown). */
+  lat: number | null;
+  lng: number | null;
   radiusMiles: number;
   places: string[];
 };
@@ -67,6 +70,18 @@ export type BuddyRequest = {
   otherName: string | null;
   /** The other reader's @handle, when known. */
   otherHandle: string | null;
+  /** The other reader's profile id (null for a request still waiting for a match). */
+  otherId: string | null;
+  /** Why the matching algorithm paired you (see src/lib/matching.ts). */
+  matchReason: string | null;
+  /**
+   * Both readers have to accept a match before it becomes a meetup.
+   * `myAccepted` / `theirAccepted` say who has said yes so far.
+   */
+  myAccepted: boolean;
+  theirAccepted: boolean;
+  /** Readers who said no to this request; matching skips them. */
+  skipped: string[];
   bookKey: string | null;
   bookTitle: string;
   coverId: number | null;
@@ -75,6 +90,15 @@ export type BuddyRequest = {
   location: string;
   availabilitySummary: string | null;
   status: RequestStatus;
+  createdAt: string;
+};
+
+/** One chat message between matched readers. */
+export type ChatMessage = {
+  id: string;
+  requestId: string;
+  sender: string;
+  body: string;
   createdAt: string;
 };
 
