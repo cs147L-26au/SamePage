@@ -3,7 +3,7 @@
  * Covers come from Open Library; until a cover loads, a grey placeholder with
  * the title is shown (matches the "Book Cover" placeholder in Figma).
  */
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from "react-native";
@@ -94,6 +94,30 @@ export function BookTile({
   );
 }
 
+/** Gray cover-sized tile with a "+" that adds a book (end of each Shelf row). */
+export function AddBookTile({
+  width,
+  onPress,
+  accessibilityLabel,
+}: {
+  width: number;
+  onPress: () => void;
+  accessibilityLabel: string;
+}) {
+  const height = Math.round(width * COVER_RATIO);
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.addTile, { width, height }, pressed && { opacity: 0.75 }]}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint="Search for a book to add"
+    >
+      <Feather name="plus" size={Math.round(width * 0.4)} color={colors.onPill} />
+    </Pressable>
+  );
+}
+
 /** Width of one tile so `columns` tiles fit across the screen with the standard margins. */
 export function useTileWidth(columns = 4, gap: number = spacing.md, horizontalMargin: number = spacing.screen) {
   const { width } = useWindowDimensions();
@@ -157,6 +181,7 @@ export function StarRating({ rating, size = 16 }: { rating: number | null; size?
 const styles = StyleSheet.create({
   coverWrap: { borderRadius: 2, overflow: "hidden", backgroundColor: colors.pill },
   coverSelected: { borderWidth: 4, borderColor: colors.black },
+  addTile: { borderRadius: 2, backgroundColor: colors.pill, alignItems: "center", justifyContent: "center" },
   placeholder: { backgroundColor: colors.pill, padding: 6, justifyContent: "center" },
   // colors.grey on the grey placeholder was only 3.46:1; colors.onPill is 5.28:1.
   placeholderText: { fontFamily: fonts.medium, fontSize: 12, color: colors.onPill, textAlign: "center" },

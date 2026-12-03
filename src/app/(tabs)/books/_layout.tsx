@@ -1,4 +1,4 @@
-/** Books tab stack: Your Shelf → To Be Read (View All) / Search (Add). */
+/** Shelf tab stack: Your Shelf → a section's full list (To Be Read, Currently Reading, Finished) / Search (Add). */
 import { Stack } from "expo-router/stack";
 
 export const unstable_settings = { anchor: "index" };

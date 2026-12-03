@@ -5,8 +5,13 @@
  * Feedback applied:
  * - Button says "Add to To Be Read" instead of "Add to TBR" (Severity 3)
  * - The button is a toggle: tap it again to take the book back off the shelf
+ *
+ * Opened from a Shelf row's "+" tile (?section=finished etc.), each result has one
+ * button that adds the book straight to that section. Opened anywhere else, each
+ * result has three small buttons: To Be Read / Reading / Finished.
  */
 import { Feather } from "@expo/vector-icons";
+import { useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -39,6 +44,9 @@ const SECTION_BUTTON_LABELS: Record<ShelfStatus, string> = {
 
 export default function SearchScreen() {
   const { shelf, addBook, moveBook, removeBook } = useAppData();
+  // Set when opened from a Shelf row's "+": add straight to that section.
+  const params = useLocalSearchParams<{ section?: string }>();
+  const target = SECTIONS.find((s) => s === params.section) ?? null;
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Book[]>([]);
   const [status, setStatus] = useState<Status>("idle");
@@ -114,7 +122,7 @@ export default function SearchScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <Text style={styles.srOnly} accessibilityRole="header">
-        Add a book
+        {target ? `Add a book to ${SHELF_LABELS[target]}` : "Add a book"}
       </Text>
 
       <View style={styles.searchRow}>
@@ -153,12 +161,23 @@ export default function SearchScreen() {
             ) : status === "error" ? (
               <>
                 <Text style={styles.messageText}>Couldn't reach Open Library. Check your connection.</Text>
-                <Button label="Try Again" size="md" onPress={() => setAttempt((n) => n + 1)} style={{ alignSelf: "center" }} />
+                <Button
+                  label="Try Again"
+                  size="md"
+                  onPress={() => setAttempt((n) => n + 1)}
+                  style={{ alignSelf: "center" }}
+                />
               </>
             ) : status === "done" ? (
-              <Text style={styles.messageText}>No books found for “{query.trim()}”. Try a different title or author.</Text>
+              <Text style={styles.messageText}>
+                No books found for “{query.trim()}”. Try a different title or author.
+              </Text>
             ) : (
-              <Text style={styles.messageText}>Search for a book to add to your To Be Read shelf.</Text>
+              <Text style={styles.messageText}>
+                {target
+                  ? `Search for a book to add to ${SHELF_LABELS[target]}.`
+                  : "Search for a book to add to your shelf."}
+              </Text>
             )}
           </View>
         }
@@ -174,30 +193,60 @@ export default function SearchScreen() {
                   {item.year ? ` · ${item.year}` : ""}
                 </Text>
                 <StarRating rating={item.rating} />
-                <View style={styles.sectionButtons} accessibilityRole="radiogroup" accessibilityLabel={`Shelf for ${item.title}`}>
-                  {SECTIONS.map((section) => {
-                    const on = shelfStatus === section;
-                    return (
-                      <Button
-                        key={section}
-                        label={SECTION_BUTTON_LABELS[section]}
-                        icon={on ? "check" : undefined}
-                        variant={on ? "dark" : "outline"}
-                        size="sm"
-                        selected={on}
-                        onPress={() => void setSection(item, section, shelfStatus)}
-                        accessibilityLabel={`${SHELF_LABELS[section]}: ${item.title}`}
-                        accessibilityHint={
-                          on
-                            ? `Removes ${item.title} from your shelf`
-                            : shelfStatus
-                              ? `Moves ${item.title} to ${SHELF_LABELS[section]}`
-                              : `Adds ${item.title} to ${SHELF_LABELS[section]}`
-                        }
-                      />
-                    );
-                  })}
-                </View>
+                {target ? (
+                  <View style={styles.sectionButtons}>
+                    <Button
+                      label={
+                        shelfStatus === target
+                          ? `In ${SHELF_LABELS[target]}`
+                          : shelfStatus
+                            ? `Move to ${SHELF_LABELS[target]}`
+                            : `Add to ${SHELF_LABELS[target]}`
+                      }
+                      icon={shelfStatus === target ? "check" : undefined}
+                      variant={shelfStatus === target ? "dark" : "outline"}
+                      size="sm"
+                      selected={shelfStatus === target}
+                      onPress={() => void setSection(item, target, shelfStatus)}
+                      accessibilityHint={
+                        shelfStatus === target
+                          ? `Removes ${item.title} from your shelf`
+                          : shelfStatus
+                            ? `Moves ${item.title} from ${SHELF_LABELS[shelfStatus]} to ${SHELF_LABELS[target]}`
+                            : `Adds ${item.title} to ${SHELF_LABELS[target]}`
+                      }
+                    />
+                  </View>
+                ) : (
+                  <View
+                    style={styles.sectionButtons}
+                    accessibilityRole="radiogroup"
+                    accessibilityLabel={`Shelf for ${item.title}`}
+                  >
+                    {SECTIONS.map((section) => {
+                      const on = shelfStatus === section;
+                      return (
+                        <Button
+                          key={section}
+                          label={SECTION_BUTTON_LABELS[section]}
+                          icon={on ? "check" : undefined}
+                          variant={on ? "dark" : "outline"}
+                          size="sm"
+                          selected={on}
+                          onPress={() => void setSection(item, section, shelfStatus)}
+                          accessibilityLabel={`${SHELF_LABELS[section]}: ${item.title}`}
+                          accessibilityHint={
+                            on
+                              ? `Removes ${item.title} from your shelf`
+                              : shelfStatus
+                                ? `Moves ${item.title} to ${SHELF_LABELS[section]}`
+                                : `Adds ${item.title} to ${SHELF_LABELS[section]}`
+                          }
+                        />
+                      );
+                    })}
+                  </View>
+                )}
               </View>
             </View>
           );
@@ -227,16 +276,53 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: 14,
   },
-  input: { flex: 1, fontFamily: fonts.regular, fontSize: 16, color: colors.black, paddingVertical: 0 },
+  input: {
+    flex: 1,
+    fontFamily: fonts.regular,
+    fontSize: 16,
+    color: colors.black,
+    paddingVertical: 0,
+  },
   // Off-screen heading: names the screen for screen readers without changing the design.
-  srOnly: { position: "absolute", width: 1, height: 1, overflow: "hidden", opacity: 0 },
-  filterRow: { paddingHorizontal: spacing.screen + 16, paddingTop: spacing.lg, zIndex: 2 },
-  list: { paddingHorizontal: spacing.screen + 16, paddingTop: spacing.xl, paddingBottom: spacing.xxl, flexGrow: 1 },
-  sectionButtons: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
+  srOnly: {
+    position: "absolute",
+    width: 1,
+    height: 1,
+    overflow: "hidden",
+    opacity: 0,
+  },
+  filterRow: {
+    paddingHorizontal: spacing.screen + 16,
+    paddingTop: spacing.lg,
+    zIndex: 2,
+  },
+  list: {
+    paddingHorizontal: spacing.screen + 16,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.xxl,
+    flexGrow: 1,
+  },
+  sectionButtons: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 8,
+  },
   result: { flexDirection: "row", gap: spacing.xl, alignItems: "flex-start" },
   info: { flex: 1, gap: 2, paddingTop: 8 },
-  title: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 22, color: colors.black },
-  author: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, color: colors.black, marginBottom: 2 },
+  title: {
+    fontFamily: fonts.medium,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.black,
+  },
+  author: {
+    fontFamily: fonts.regular,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.black,
+    marginBottom: 2,
+  },
   message: { alignItems: "center", gap: spacing.lg, paddingTop: 48 },
   messageText: { ...type.body, color: colors.grey, textAlign: "center" },
 });
