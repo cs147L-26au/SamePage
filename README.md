@@ -63,8 +63,8 @@ times back.
    match details. After about 3 seconds she accepts. Tap **Accept**, then **Message Maria**; she
    replies automatically. Tapping **Decline** instead looks for the next reader.
 
-Matching only uses the current week (Monday to Sunday), so late on a Sunday there may be no time
-left to match. If that happens, try it on another day.
+**Matching only uses the current week (Monday to Sunday), so late on a Sunday there may be no time
+left to match. If that happens, try it on another day.**
 
 **Also try:**
 
