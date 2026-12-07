@@ -1,44 +1,81 @@
 # SamePage
 
-Find a reading buddy for the book you're reading. Built with Expo SDK 58, Expo Router,
-Supabase and the Open Library API for CS 147L.
+Find a reading buddy for the book you're reading. SamePage matches you with a reader who has the
+same book, is free at the same time, and lives nearby, so you can read together in person or over
+video. Built for CS 147L with Expo SDK 58, Expo Router, Supabase and the Open Library API.
 
 ## Run it (for graders)
 
-1. Use **Node.js 22.23.3** (see `.nvmrc`) and install dependencies:
+**You need:** Node.js **22.23.3** (see `.nvmrc`), a phone with **Expo Go** (or the SamePage
+development build) on the same Wi-Fi as your computer, and the `.env` file from our Canvas submission.
+
+1. Clone the repo and install dependencies:
 
    ```sh
+   git clone https://github.com/cs147L-26au/SamePage.git
+   cd SamePage
    npm ci
    ```
 
-2. Put the `.env` file from our Canvas submission in this folder (next to `package.json`).
-   It holds the Supabase URL and anon key. `.env.example` shows the format.
+2. Put the `.env` file in this folder, next to `package.json`. It holds the Supabase URL and the
+   public (publishable) key. If it was uploaded as `env.txt`, rename it to `.env`.
+   `.env.example` shows the format.
 
-3. Start the app and open it in the SamePage development build (or Expo Go):
+3. Start the app:
 
    ```sh
-   npm run start:dev   # development build
-   npm start           # Expo Go
+   npm start              # Expo Go
+   npm run start:dev      # SamePage development build
+   npm run start:tunnel   # Expo Go, if your phone can't reach your computer on the network
    ```
 
-4. Tap **Sign up** to make an account (any email and a password of 6+ characters), or log in with an
-   account we gave you. Every new account starts with a starter shelf and three buddy requests from
-   demo readers, so all of our tasks can be tried right away.
+4. Scan the QR code with the phone's camera (iPhone) or from inside Expo Go (Android).
+   SamePage opens on the sign-in screen.
 
-Without a `.env`, the app skips sign-in and runs on built-in demo data (nothing is saved between launches).
+5. Tap **Sign up** and enter a name, a username, any email address and a password of at least
+   6 characters. No confirmation email is needed.
 
-## Set up the database (team only, once)
+Every new account starts with 3 books in Currently Reading, 10 in To Be Read, 2 in Finished, and
+3 buddy requests from our demo readers, so every task can be tried right away.
 
-1. Create a Supabase project.
-2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and run it. This creates the tables
-   and the demo data (Katie H.'s shelf and three incoming buddy requests).
-3. Copy `.env.example` to `.env` and fill in the URL and publishable (anon) key from the
-   project's **Connect** dialog or **Settings → API Keys**.
-4. Sign-in uses Supabase Auth with email + password. Under **Authentication → Sign In / Providers →
-   Email**, keep Email enabled and turn **Confirm email** off, so testers can log in right after
-   signing up. (With it on, the app tells new users to tap the link in their email first.)
-5. Updating a database made from an older `schema.sql`? Run the files in `supabase/migrations/`
-   instead, oldest date first; they keep existing data and are safe to run twice.
+Without a `.env`, the app skips sign-in and runs on built-in demo data as the demo reader
+"Katie H." Matching and chat still work, but nothing is saved between launches.
+
+## Try it (about 5 minutes)
+
+**Task 1 (simple): add a book.** Open the **Shelf** tab and tap the gray **+** at the end of the
+To Be Read row. Search for a book and tap **Add to To Be Read**. It appears at the front of the row.
+Tap any book for its summary and to move it to another section; tap the **›** next to a section
+name to see all of its books.
+
+**Task 2 (moderate): set your free time.** Open the **Calendar** tab, pick a day, tap the blocks
+when you're free (30-minute or 1-hour blocks), and tap **Confirm**. A confirmation page reads your
+times back.
+
+**Task 3 (complex): request a buddy and get matched with our demo reader Maria.**
+
+1. **Profile:** set **Where** to `Palo Alto` and tap **Save Changes**.
+2. **Calendar:** on a day later this week, mark a time at least an hour from now when Maria is
+   free (weekdays 5:00–9:00 PM, weekends 10:00 AM–4:00 PM). Tap **Confirm**.
+3. **Buddies:** tap **Request a Buddy**, choose *The Book of Lost Hours* (only Maria has it),
+   choose **Virtual**, and tap **Request a Buddy**.
+4. "We found a match!" shows Maria and the time, with a **Why you matched** explanation in the
+   match details. After about 3 seconds she accepts. Tap **Accept**, then **Message Maria**; she
+   replies automatically. Tapping **Decline** instead looks for the next reader.
+
+Matching only uses the current week (Monday to Sunday), so late on a Sunday there may be no time
+left to match. If that happens, try it on another day.
+
+**Also try:**
+
+- **Answer a request:** on the **Buddies** tab, tap **Accept** on one of the 3 starter requests.
+  The demo reader already said yes, so it becomes a meetup under Reading Buddies and on Home.
+- **Two real accounts:** make two accounts (log out from Profile to switch). In both, mark the
+  same weekday time when no demo reader is free, such as 1:00–2:00 PM, **before** the first
+  account sends a request. Then request any starter book with **Virtual**. The second account sees
+  the match under Requests; once both accept, they can chat.
+- **Failure handling:** turn on airplane mode and add or move a book. The change shows right away,
+  then is undone with a message explaining that it wasn't saved.
 
 ## How matching works
 
@@ -53,15 +90,28 @@ When someone sends a buddy request, the app looks for another reader who meets a
    between the two "Where" places. Virtual requests skip this rule.
 
 If several readers qualify, the earliest shared time wins, then the closest reader. The match is
-only a proposal: **both readers have to accept it** before it becomes a meetup. If either one
-declines, the app skips that reader and looks for the next one. If no one qualifies, the request
-waits; the app tries again each time it opens, or when the requester taps **Try Matching Again**.
-"Where" is turned into a map point with the free [Open-Meteo geocoding API](https://open-meteo.com/en/docs/geocoding-api)
-(cities and neighborhoods, not individual cafés).
+only a proposal: **both readers have to accept it** before it becomes a meetup (a database trigger
+flips it once both have said yes). If either one declines, the app skips that reader and looks for
+the next one. If no one qualifies, the request waits; the app tries again each time it opens, or
+when the requester taps **Try Matching Again**. "Where" is turned into a map point with the free
+[Open-Meteo geocoding API](https://open-meteo.com/en/docs/geocoding-api) (cities and neighborhoods,
+not individual cafés).
 
 Once both have accepted, the two readers can chat in the app. The chat closes, and its messages are
 deleted, two hours after the meetup starts. The demo readers (Maria, Jordan, Priya) aren't real
-people, so the app accepts matches for them after a few seconds and sends a short automatic chat reply.
+people, so the app accepts matches for them after a few seconds and sends a short automatic chat
+reply.
+
+## Known limitations
+
+- Maria, Jordan and Priya are simulated readers (Wizard of Oz): their shelves, free times,
+  automatic accepts and chat replies are built in.
+- No push notifications. While waiting for a buddy to accept, the app checks every 10 seconds;
+  other changes show when you open the Buddies tab or reload.
+- No video call link for virtual meetups, no "add to calendar", and no password reset.
+- Profile photos stay on the phone that added them, so other readers don't see them.
+- The database's rules let anyone with the app's key read and change the demo data. Please use
+  demo information only.
 
 ## What's where
 
@@ -70,67 +120,70 @@ src/app/                 Screens (Expo Router). (tabs)/ is the bottom navigation
   (tabs)/index.tsx         Home
   (tabs)/profile.tsx       Profile
   (tabs)/availability/     Calendar: weekly free time → saved confirmation
-  (tabs)/books/            Your Shelf → To Be Read list, book search
+  (tabs)/books/            Your Shelf → each section's full list, book search
   (tabs)/buddies/          Request a Buddy hub → request form → sent → chat; How SamePage Works
 src/components/          Shared UI (buttons, chips, book covers, week table, pickers, sheets)
 src/data/                App state (AppDataContext), database calls (repository), time + chat helpers
 src/lib/                 Supabase client, Open Library API client, matching, place lookup,
                          profile photo + accessibility helpers
-tests/                   Matching and chat-timing checks (npm run test:matching)
 src/theme/               Colors, fonts and spacing from our Figma design system
+tests/                   Matching and chat-timing checks (npm run test:matching)
 supabase/schema.sql      Tables, policies and demo data
 supabase/migrations/     Changes for databases made from an earlier schema.sql
 ```
 
+## Checks
+
+```sh
+npm run typecheck
+npm run test:matching
+npx expo install --check
+npx expo-doctor@latest
+```
+
 ## Libraries beyond the starter
 
-- `@supabase/supabase-js`: database
+- `@supabase/supabase-js`: database and sign-in
 - `expo-image`: cached book covers from Open Library
 - `@react-native-community/slider`: meeting distance on Profile
 - `expo-haptics`: feedback when picking time blocks
 - `expo-image-picker`: take or choose a profile picture
-- `expo-file-system`: keep the chosen profile picture in the app's documents folder
+- `expo-file-system`: keep the profile picture and login session on the phone
 - `@expo-google-fonts/inter`, `@expo-google-fonts/instrument-serif`: typography
 - `@expo/vector-icons`: icons (Feather set used by our Figma design system)
 
-## Move to your group's development build
+## For our team
 
-**Before shared or EAS builds, the teaching team must configure your group.**
-The `com.example.cs147lfinalstarter` identifiers in `app.json` are placeholders
-for local native builds. The teaching team will push a commit that replaces both `ios.bundleIdentifier` and
-`android.package` with your group's unique identifiers and sets the Expo owner,
-EAS project ID (`extra.eas.projectId`), slug, and URL scheme. Do not register the
-placeholder identifiers for your group's app.
+### Set up the database (once)
 
-After that configuration, one build leader installs the development client:
+1. Create a Supabase project.
+2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and run it. This creates the tables
+   and the demo data.
+3. Copy `.env.example` to `.env` and fill in the URL and publishable (anon) key from the
+   project's **Connect** dialog or **Settings → API Keys**.
+4. Under **Authentication → Sign In / Providers → Email**, keep Email enabled and turn
+   **Confirm email** off, so testers can log in right after signing up.
+5. Updating a database made from an older `schema.sql`? Run the files in `supabase/migrations/`
+   instead, oldest date first; they keep existing data and are safe to run twice.
 
-```sh
-npx expo install expo-dev-client
-```
+### Builds (build leader)
 
-Commit both `package.json` and `package-lock.json`. Teammates pull those changes
-and run `npm ci`. Build and install the matching development app as described
-below, then start its server:
-
-```sh
-npm run start:dev
-```
-
-Scan the QR code to open your installed development app. 
-
-## For build leaders: generate builds
-
-After the teaching team configures your EAS project and you have installed
-`expo-dev-client`, sign in with **your own invited Expo account**:
+Sign in with your own invited Expo account and confirm the project:
 
 ```sh
 npx eas-cli@latest login
-npx eas-cli@latest whoami
 npx eas-cli@latest project:info
 ```
 
-Confirm that the owner and project are your assigned group. Run only the command
-for the platform and kind of build you need:
+EAS builds don't see `.env`, so push its values to EAS once (or add them under **Environment
+variables** on expo.dev):
+
+```sh
+npx eas-cli@latest env:push preview --path .env
+npx eas-cli@latest env:push production --path .env
+```
+
+Then build what you need:
 
 ```sh
 # Development app for a physical device; loads code from a development server.
@@ -142,59 +195,17 @@ npx eas-cli@latest build --profile preview --platform ios
 npx eas-cli@latest build --profile preview --platform android
 ```
 
-Share the resulting installation link. Physical iOS devices must be registered
-in the class Apple Developer account's provisioning profile, which the teaching team will contact you about.
+Installing a preview replaces the development app on that device (they share one app identity).
+Reinstall the development app before returning to `npm run start:dev`. Rebuild after adding native
+libraries or changing native configuration, including the icon and splash screen.
 
-**One app identity:** The profiles use the same app identifiers. Installing a
-preview replaces the development app on that device. Reinstall the development
-app before returning to `npm run start:dev`.
+### Branding
 
-### Development builds for simulators
-
-An iPhone build cannot run in an iOS Simulator. For a simulator development app,
-use the separate profile, then install the completed simulator build:
-
-```sh
-npx eas-cli@latest build --profile development-simulator --platform ios
-npx eas-cli@latest build:run --platform ios
-```
-
-Select the simulator build when prompted, then use `npm run start:dev` and press
-`i`. For Android, install the development APK on your emulator and press `a`.
-
-Alternatively, with the native development tools installed and your group's
-configuration ready, build and install locally:
-
-```sh
-npx expo run:ios
-npx expo run:android
-```
-
-These commands compile native apps. They differ from `npm run ios` and
-`npm run android`, which open Expo Go. Rebuild your development app after adding
-native libraries or changing native configuration.
-
-## Branding
-
-`assets/icon.png`, `assets/adaptive-icon.png` and `assets/splash-icon.png` hold the SamePage
-icon and splash image (cream `#F1E1CF` background, green "SP" monogram). To change them,
-edit `expo.name` in `app.json` if needed and replace `assets/icon.png`,
-`assets/adaptive-icon.png`, and `assets/splash-icon.png` with your own PNGs. The
-included images are all 1024 x 1024; the app icon is opaque and the adaptive/splash
-images have transparent backgrounds. Adjust the splash plugin's background color
-and image width in `app.json` as needed.
-
-Verify the installed icon and splash screen in a **preview build**. Rebuild after
-changing these native assets.
-
-## Checks and credentials
-
-```sh
-npm run typecheck
-npm run test:matching
-npx expo install --check
-npx expo-doctor@latest
-```
+`assets/icon.png`, `assets/adaptive-icon.png` and `assets/splash-icon.png` hold the SamePage logo
+(an open book with green and brown bookmark ribbons) on a cream `#F1E1CF` background. All are
+1024 × 1024; the app icon is opaque and the adaptive/splash images have transparent backgrounds.
+The splash background color and image width are set in `app.json`. Check the icon and splash
+screen in a preview build.
 
 Keep passwords, signing files, and server-side keys out of the repository.
 
@@ -206,7 +217,6 @@ Keep passwords, signing files, and server-side keys out of the repository.
 - [Expo Router setup](https://docs.expo.dev/router/installation/)
 - [Development builds](https://docs.expo.dev/develop/development-builds/introduction/)
 - [Build profiles](https://docs.expo.dev/build/eas-json/)
-- [iOS Simulator builds](https://docs.expo.dev/build-reference/simulators/)
 - [Internal distribution](https://docs.expo.dev/build/internal-distribution/)
 - [Splash screen and app icon](https://docs.expo.dev/develop/user-interface/splash-screen-and-app-icon/)
 - [Environment variables](https://docs.expo.dev/guides/environment-variables/)
