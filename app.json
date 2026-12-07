@@ -11,14 +11,20 @@
     "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "edu.stanford.cs147l.au2026.samepage"
+      "bundleIdentifier": "edu.stanford.cs147l.au2026.samepage",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#F1E1CF"
       },
-      "package": "edu.stanford.cs147l.au2026.samepage"
+      "package": "edu.stanford.cs147l.au2026.samepage",
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
       "expo-router",
